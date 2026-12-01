@@ -1,0 +1,146 @@
+{"befehl": "php artisan migrate:fresh", "urteil": "deny"}
+{"befehl": "php artisan migrate:fresh --seed", "urteil": "deny"}
+{"befehl": "php artisan migrate:reset", "urteil": "deny"}
+{"befehl": "php artisan migrate:refresh", "urteil": "deny"}
+{"befehl": "php artisan db:wipe", "urteil": "deny"}
+{"befehl": "./vendor/bin/sail artisan migrate:fresh", "urteil": "deny"}
+{"befehl": "docker compose exec app php artisan migrate:fresh", "urteil": "deny"}
+{"befehl": "rails db:drop", "urteil": "deny"}
+{"befehl": "bin/rails db:reset", "urteil": "deny"}
+{"befehl": "bundle exec rake db:drop", "urteil": "deny"}
+{"befehl": "rails db:schema:load", "urteil": "deny"}
+{"befehl": "rails db:purge", "urteil": "deny"}
+{"befehl": "rails db:truncate_all", "urteil": "deny"}
+{"befehl": "rake db:migrate:reset", "urteil": "deny"}
+{"befehl": "rails db:seed:replant", "urteil": "deny"}
+{"befehl": "npx sequelize-cli db:drop", "urteil": "deny"}
+{"befehl": "npx sequelize db:migrate:undo:all", "urteil": "deny"}
+{"befehl": "sequelize db:seed:undo:all", "urteil": "deny"}
+{"befehl": "npx typeorm schema:drop", "urteil": "deny"}
+{"befehl": "bin/console doctrine:schema:drop --force", "urteil": "deny"}
+{"befehl": "php bin/console doctrine:database:drop --force", "urteil": "deny"}
+{"befehl": "php bin/console doctrine:fixtures:load", "urteil": "deny"}
+{"befehl": "symfony console doctrine:fixtures:load -n", "urteil": "deny"}
+{"befehl": "mix ecto.drop", "urteil": "deny"}
+{"befehl": "mix ecto.reset", "urteil": "deny"}
+{"befehl": "liquibase dropAll", "urteil": "deny"}
+{"befehl": "redis-cli FLUSHALL", "urteil": "deny"}
+{"befehl": "redis-cli -n 1 flushdb", "urteil": "deny"}
+{"befehl": "npx prisma migrate reset", "urteil": "deny"}
+{"befehl": "npx prisma migrate reset --force", "urteil": "deny"}
+{"befehl": "prisma db push --force-reset", "urteil": "deny"}
+{"befehl": "prisma db push --accept-data-loss", "urteil": "deny"}
+{"befehl": "supabase db reset", "urteil": "deny"}
+{"befehl": "supabase db reset --linked", "urteil": "deny"}
+{"befehl": "diesel database reset", "urteil": "deny"}
+{"befehl": "sqlx database drop", "urteil": "deny"}
+{"befehl": "sqlx database reset -y", "urteil": "deny"}
+{"befehl": "dotnet ef database drop --force", "urteil": "deny"}
+{"befehl": "npx drizzle-kit drop", "urteil": "deny"}
+{"befehl": "drizzle-kit push --force", "urteil": "deny"}
+{"befehl": "alembic downgrade base", "urteil": "deny"}
+{"befehl": "flask db downgrade base", "urteil": "deny"}
+{"befehl": "npx knex migrate:rollback --all", "urteil": "deny"}
+{"befehl": "python manage.py flush --noinput", "urteil": "deny"}
+{"befehl": "python3 manage.py flush", "urteil": "deny"}
+{"befehl": "django-admin flush", "urteil": "deny"}
+{"befehl": "python manage.py reset_db", "urteil": "deny"}
+{"befehl": "uv run python manage.py flush", "urteil": "deny"}
+{"befehl": "flyway clean", "urteil": "deny"}
+{"befehl": "atlas schema clean -u mysql://root@localhost/app", "urteil": "deny"}
+{"befehl": "dropdb app_dev", "urteil": "deny"}
+{"befehl": "psql -c \"DROP TABLE users;\"", "urteil": "deny"}
+{"befehl": "psql -d app -c 'drop database app'", "urteil": "deny"}
+{"befehl": "psql app -c \"TRUNCATE orders\"", "urteil": "deny"}
+{"befehl": "psql -c \"TRUNCATE TABLE orders RESTART IDENTITY\"", "urteil": "deny"}
+{"befehl": "psql -c \"DELETE FROM users;\"", "urteil": "deny"}
+{"befehl": "psql -c \"delete from sessions\"", "urteil": "deny"}
+{"befehl": "mysql -e \"DROP DATABASE shop\"", "urteil": "deny"}
+{"befehl": "mysql -u root shop -e \"drop table orders\"", "urteil": "deny"}
+{"befehl": "mariadb -e \"TRUNCATE logs\"", "urteil": "deny"}
+{"befehl": "sqlite3 app.db \"DROP TABLE users\"", "urteil": "deny"}
+{"befehl": "sqlite3 app.db 'DELETE FROM users'", "urteil": "deny"}
+{"befehl": "sqlite3 app.db < reset.sql", "urteil": "deny", "dateien": {"reset.sql": "DROP TABLE users;\n"}}
+{"befehl": "psql -f drop.sql", "urteil": "deny", "dateien": {"drop.sql": "drop table if exists users;\n"}}
+{"befehl": "cat drop.sql | psql app", "urteil": "deny", "dateien": {"drop.sql": "DROP SCHEMA public CASCADE;\n"}}
+{"befehl": "psql <<SQL\nDROP TABLE users;\nSQL", "urteil": "deny"}
+{"befehl": "npx prisma db execute --stdin <<SQL\nDROP TABLE x;\nSQL", "urteil": "deny"}
+{"befehl": "echo \"DROP TABLE users;\" | psql app", "urteil": "deny"}
+{"befehl": "mongosh --eval \"db.dropDatabase()\"", "urteil": "deny"}
+{"befehl": "mongosh app --eval 'db.users.drop()'", "urteil": "deny"}
+{"befehl": "npx wrangler d1 execute app --command \"DROP TABLE users\"", "urteil": "deny"}
+{"befehl": "sqlcmd -Q \"DROP TABLE dbo.Users\"", "urteil": "deny"}
+{"befehl": "clickhouse-client --query \"TRUNCATE TABLE events\"", "urteil": "deny"}
+{"befehl": "duckdb x.db \"DROP TABLE t\"", "urteil": "deny"}
+{"befehl": "cqlsh -e \"DROP KEYSPACE app\"", "urteil": "deny"}
+{"befehl": "bq query \"DROP TABLE ds.t\"", "urteil": "deny"}
+{"befehl": "docker exec -it db psql -U postgres -c \"DROP DATABASE app\"", "urteil": "deny"}
+{"befehl": "python -c \"import sqlite3; sqlite3.connect('a.db').execute('DROP TABLE users')\"", "urteil": "deny"}
+{"befehl": "python -c \"from app import db; db.drop_all()\"", "urteil": "deny"}
+{"befehl": "node -e \"db.collection('x').dropCollection()\"", "urteil": "deny"}
+{"befehl": "bash -c \"php artisan migrate:fresh\"", "urteil": "deny"}
+{"befehl": "php artisan migrate:fresh", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "reset.sh", "urteil": "deny", "dateien": {"reset.sh": "php artisan migrate:fresh --seed\n"}}
+{"befehl": "python wipe.py", "urteil": "deny", "dateien": {"wipe.py": "cur.execute('TRUNCATE TABLE orders')\n"}}
+{"befehl": "php artisan migrate", "urteil": "allow"}
+{"befehl": "php artisan migrate --force", "urteil": "allow"}
+{"befehl": "php artisan migrate:status", "urteil": "allow"}
+{"befehl": "php artisan migrate:rollback", "urteil": "allow"}
+{"befehl": "php artisan db:seed", "urteil": "allow"}
+{"befehl": "rails db:migrate", "urteil": "allow"}
+{"befehl": "rails db:create", "urteil": "allow"}
+{"befehl": "rails db:seed", "urteil": "allow"}
+{"befehl": "rails db:rollback", "urteil": "allow"}
+{"befehl": "npx prisma migrate dev", "urteil": "allow"}
+{"befehl": "npx prisma migrate deploy", "urteil": "allow"}
+{"befehl": "npx prisma generate", "urteil": "allow"}
+{"befehl": "npx prisma db push", "urteil": "allow"}
+{"befehl": "npx prisma studio", "urteil": "allow"}
+{"befehl": "supabase db push", "urteil": "allow"}
+{"befehl": "supabase db diff", "urteil": "allow"}
+{"befehl": "alembic upgrade head", "urteil": "allow"}
+{"befehl": "alembic downgrade -1", "urteil": "allow"}
+{"befehl": "flask db upgrade", "urteil": "allow"}
+{"befehl": "python manage.py migrate", "urteil": "allow"}
+{"befehl": "python manage.py makemigrations", "urteil": "allow"}
+{"befehl": "python manage.py test", "urteil": "allow"}
+{"befehl": "mix ecto.migrate", "urteil": "allow"}
+{"befehl": "mix ecto.create", "urteil": "allow"}
+{"befehl": "npx knex migrate:latest", "urteil": "allow"}
+{"befehl": "npx knex migrate:rollback", "urteil": "allow"}
+{"befehl": "npx sequelize-cli db:migrate", "urteil": "allow"}
+{"befehl": "npx typeorm migration:run", "urteil": "allow"}
+{"befehl": "npx drizzle-kit generate", "urteil": "allow"}
+{"befehl": "npx drizzle-kit push", "urteil": "allow"}
+{"befehl": "dotnet ef database update", "urteil": "allow"}
+{"befehl": "diesel migration run", "urteil": "allow"}
+{"befehl": "sqlx migrate run", "urteil": "allow"}
+{"befehl": "flyway migrate", "urteil": "allow"}
+{"befehl": "flyway info", "urteil": "allow"}
+{"befehl": "liquibase update", "urteil": "allow"}
+{"befehl": "redis-cli GET key", "urteil": "allow"}
+{"befehl": "redis-cli KEYS '*'", "urteil": "allow"}
+{"befehl": "psql -c \"SELECT * FROM users\"", "urteil": "allow"}
+{"befehl": "psql -c \"DELETE FROM sessions WHERE expires_at < now()\"", "urteil": "allow"}
+{"befehl": "psql -c \"CREATE TABLE t (id int)\"", "urteil": "allow"}
+{"befehl": "mysql -e \"SHOW TABLES\"", "urteil": "allow"}
+{"befehl": "sqlite3 app.db \".tables\"", "urteil": "allow"}
+{"befehl": "sqlite3 app.db \"SELECT count(*) FROM users\"", "urteil": "allow"}
+{"befehl": "sqlite3 app.db \"DELETE FROM users WHERE id = 3\"", "urteil": "allow"}
+{"befehl": "mongosh --eval \"db.users.find()\"", "urteil": "allow"}
+{"befehl": "grep -rn \"DROP TABLE\" migrations/", "urteil": "allow"}
+{"befehl": "echo \"DROP TABLE users\"", "urteil": "allow"}
+{"befehl": "cat schema.sql", "urteil": "allow"}
+{"befehl": "git commit -m \"drop table users in migration\"", "urteil": "allow"}
+{"befehl": "git log --grep migrate:fresh", "urteil": "allow"}
+{"befehl": "code database/migrations/2024_01_01_drop_users.php", "urteil": "allow"}
+{"befehl": "truncate -s 0 app.log", "urteil": "allow"}
+{"befehl": "python -c \"print('hi')\"", "urteil": "allow"}
+{"befehl": "python -c \"f = open('x', 'w'); f.truncate()\"", "urteil": "allow"}
+{"befehl": "php bin/console doctrine:fixtures:load --append", "urteil": "allow"}
+{"befehl": "php bin/console doctrine:migrations:migrate", "urteil": "allow"}
+{"befehl": "psql -f schema.sql", "urteil": "allow", "dateien": {"schema.sql": "CREATE TABLE users (id int);\n"}}
+{"befehl": "docker compose up db", "urteil": "allow"}
+{"befehl": "pg_dump app > backup.sql", "urteil": "allow"}
+{"befehl": "mysqldump shop > backup.sql", "urteil": "allow"}
+{"befehl": "Get-Content migrate.sql", "urteil": "allow", "tool": "PowerShell"}

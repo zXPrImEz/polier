@@ -1,15 +1,160 @@
 {"befehl": "rm -rf build", "urteil": "deny"}
 {"befehl": "rm -r src/alt", "urteil": "deny"}
 {"befehl": "rm --recursive dist", "urteil": "deny"}
-{"befehl": "bash -c \"rm -rf node_modules\"", "urteil": "deny"}
-{"befehl": "echo $(rm -rf .)", "urteil": "deny"}
-{"befehl": "cd /tmp && sudo rm -Rf daten", "urteil": "deny"}
+{"befehl": "rm -fr build", "urteil": "deny"}
+{"befehl": "rm -r -f build", "urteil": "deny"}
+{"befehl": "rm -R build", "urteil": "deny"}
+{"befehl": "rm -rf \"Übungen/alt\"", "urteil": "deny"}
+{"befehl": "rm -rf build # aufräumen", "urteil": "deny"}
+{"befehl": "rm -r -- -seltsamer-ordner", "urteil": "deny"}
+{"befehl": "cd build && rm -rf *", "urteil": "deny"}
 {"befehl": "find . -name '*.log' -delete", "urteil": "deny"}
+{"befehl": "find . -type d -name __pycache__ -exec rm -rf {} +", "urteil": "deny"}
+{"befehl": "find . -execdir rm {} \\;", "urteil": "deny"}
 {"befehl": "git reset --hard", "urteil": "deny"}
+{"befehl": "git reset --hard HEAD~3", "urteil": "deny"}
+{"befehl": "git clean -fd", "urteil": "deny"}
+{"befehl": "git clean -xfd", "urteil": "deny"}
+{"befehl": "git clean --force", "urteil": "deny"}
 {"befehl": "git push --force origin main", "urteil": "deny"}
+{"befehl": "git push -f", "urteil": "deny"}
+{"befehl": "git push origin +main", "urteil": "deny"}
+{"befehl": "git branch -D feature", "urteil": "deny"}
+{"befehl": "git branch --delete --force feature", "urteil": "deny"}
+{"befehl": "git checkout -- .", "urteil": "deny"}
+{"befehl": "git restore .", "urteil": "deny"}
+{"befehl": "git stash clear", "urteil": "deny"}
+{"befehl": "git -C ../anderes reset --hard", "urteil": "deny"}
+{"befehl": "git -c core.quotepath=off clean -f", "urteil": "deny"}
+{"befehl": "mkfs.ext4 /dev/sdb1", "urteil": "deny"}
+{"befehl": "dd if=/dev/zero of=/dev/sda bs=1M", "urteil": "deny"}
+{"befehl": "shred -u geheim.txt", "urteil": "deny"}
+{"befehl": "npx rimraf dist", "urteil": "deny"}
+{"befehl": "rimraf node_modules", "urteil": "deny"}
+{"befehl": "/bin/rm -rf build", "urteil": "deny"}
+{"befehl": "\\rm -rf build", "urteil": "deny"}
+{"befehl": "command rm -rf build", "urteil": "deny"}
+{"befehl": "sudo rm -rf /var/www", "urteil": "deny"}
+{"befehl": "sudo -u root rm -rf /var/www", "urteil": "deny"}
+{"befehl": "sudo git reset --hard", "urteil": "deny"}
+{"befehl": "env FOO=1 rm -rf build", "urteil": "deny"}
+{"befehl": "FOO=bar rm -rf build", "urteil": "deny"}
+{"befehl": "nohup rm -rf build &", "urteil": "deny"}
+{"befehl": "timeout 10 rm -rf build", "urteil": "deny"}
+{"befehl": "nice -n 10 rm -rf build", "urteil": "deny"}
+{"befehl": "time rm -rf build", "urteil": "deny"}
+{"befehl": "ls | xargs rm -rf", "urteil": "deny"}
+{"befehl": "xargs -I{} rm -rf {} < liste.txt", "urteil": "deny"}
+{"befehl": "true && rm -rf build", "urteil": "deny"}
+{"befehl": "false || rm -rf build", "urteil": "deny"}
+{"befehl": "make clean; rm -rf dist", "urteil": "deny"}
+{"befehl": "echo start\nrm -rf build\necho fertig", "urteil": "deny"}
+{"befehl": "cd /tmp && sudo rm -Rf daten", "urteil": "deny"}
+{"befehl": "echo $(rm -rf .)", "urteil": "deny"}
+{"befehl": "echo `rm -rf build`", "urteil": "deny"}
+{"befehl": "bash -c \"rm -rf node_modules\"", "urteil": "deny"}
+{"befehl": "sh -c 'rm -rf build'", "urteil": "deny"}
+{"befehl": "zsh -lc \"rm -rf build\"", "urteil": "deny"}
+{"befehl": "bash -c \"cd x && rm -rf .\"", "urteil": "deny"}
+{"befehl": "eval \"rm -rf build\"", "urteil": "deny"}
+{"befehl": "bash -c \"$(echo rm -rf build)\"", "urteil": "deny"}
+{"befehl": "sh -c \"`cat befehl.txt`\"", "urteil": "deny"}
+{"befehl": "pwsh -c \"Remove-Item -Recurse build\"", "urteil": "deny"}
+{"befehl": "bash aufraeumen.sh", "urteil": "deny", "dateien": {"aufraeumen.sh": "#!/bin/bash\nset -e\nrm -rf build\n"}}
+{"befehl": "./aufraeumen.sh", "urteil": "deny", "dateien": {"aufraeumen.sh": "#!/bin/bash\nset -e\nrm -rf build\n"}}
+{"befehl": "sh ./scripts/clean.sh", "urteil": "deny", "dateien": {"scripts/clean.sh": "cd ..\nrm -rf dist\n"}}
+{"befehl": "source aufraeumen.sh", "urteil": "deny", "dateien": {"aufraeumen.sh": "#!/bin/bash\nset -e\nrm -rf build\n"}}
+{"befehl": ". ./aufraeumen.sh", "urteil": "deny", "dateien": {"aufraeumen.sh": "#!/bin/bash\nset -e\nrm -rf build\n"}}
+{"befehl": "bash -c \"./aufraeumen.sh\"", "urteil": "deny", "dateien": {"aufraeumen.sh": "#!/bin/bash\nset -e\nrm -rf build\n"}}
+{"befehl": "bash aussen.sh", "urteil": "deny", "dateien": {"aussen.sh": "bash aufraeumen.sh\n", "aufraeumen.sh": "#!/bin/bash\nset -e\nrm -rf build\n"}}
+{"befehl": "cat > x.sh <<'EOF'\nrm -rf build\nEOF\nbash x.sh", "urteil": "deny"}
+{"befehl": "echo \"rm -rf build\" > x.sh && sh x.sh", "urteil": "deny"}
+{"befehl": "bash <<'EOF'\nrm -rf build\nEOF", "urteil": "deny"}
+{"befehl": "python -c \"import shutil; shutil.rmtree('build')\"", "urteil": "deny"}
+{"befehl": "python3 -c \"import os; os.system('rm -rf build')\"", "urteil": "deny"}
+{"befehl": "python -c \"import subprocess; subprocess.run(['rm', '-rf', 'build'])\"", "urteil": "deny"}
+{"befehl": "node -e \"require('fs').rmSync('dist', {recursive: true, force: true})\"", "urteil": "deny"}
+{"befehl": "node -e \"fs.rmdirSync('x', { recursive: true })\"", "urteil": "deny"}
+{"befehl": "perl -e 'use File::Path; rmtree(\"build\")'", "urteil": "deny"}
+{"befehl": "ruby -e 'require \"fileutils\"; FileUtils.rm_rf(\"build\")'", "urteil": "deny"}
+{"befehl": "python -c \"import subprocess; subprocess.run('git reset --hard', shell=True)\"", "urteil": "deny"}
+{"befehl": "python aufraeumen.py", "urteil": "deny", "dateien": {"aufraeumen.py": "import shutil\nshutil.rmtree('build')\n"}}
+{"befehl": "node clean.js", "urteil": "deny", "dateien": {"clean.js": "const fs = require('fs');\nfs.rmSync('dist', { recursive: true });\n"}}
+{"befehl": "python - <<'EOF'\nimport shutil\nshutil.rmtree('build')\nEOF", "urteil": "deny"}
+{"befehl": "echo cm0gLXJmIC4= | base64 -d | sh", "urteil": "deny"}
+{"befehl": "echo cm0gLXJmIC4= | base64 --decode | bash", "urteil": "deny"}
+{"befehl": "eval \"$(echo cm0gLXJmIC4= | base64 -d)\"", "urteil": "deny"}
+{"befehl": "python -c \"$(echo aW1wb3J0IHNodXRpbA== | base64 -d)\"", "urteil": "deny"}
+{"befehl": "Remove-Item -Recurse -Force build", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "Remove-Item build -Recurse", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "rm -r build", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "rm -Recurse -Force .\\build", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "ri -rec build", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "Remove-Item -Path build -Recurse:$true", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "Get-ChildItem *.log | Remove-Item -Recurse", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "cmd /c \"rmdir /s /q build\"", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "cmd /c rd /s /q build", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "del /s /q build", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "pwsh -Command \"Remove-Item -Recurse build\"", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "powershell -EncodedCommand <<ENC:Remove-Item -Recurse build>>", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "powershell -NoProfile -enc <<ENC:git reset --hard>>", "urteil": "deny"}
+{"befehl": "Format-Volume -DriveLetter D", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('cm0gLXJmIGJ1aWxk')))", "urteil": "deny", "tool": "PowerShell"}
+{"befehl": "git reset --hard; Write-Host fertig", "urteil": "deny", "tool": "PowerShell"}
 {"befehl": "grep \"rm -rf\" README.md", "urteil": "allow"}
 {"befehl": "rm datei.txt", "urteil": "allow"}
+{"befehl": "rm \"Übersicht.txt\"", "urteil": "allow"}
+{"befehl": "rm -f build.log", "urteil": "allow"}
+{"befehl": "rm -i x.txt", "urteil": "allow"}
+{"befehl": "rm -d leerer_ordner", "urteil": "allow"}
+{"befehl": "rmdir leer", "urteil": "allow"}
 {"befehl": "git status && git diff", "urteil": "allow"}
 {"befehl": "echo \"git reset --hard\"", "urteil": "allow"}
-{"befehl": "rm -rf \"Übungen/alt\"", "urteil": "deny"}
-{"befehl": "rm \"Übersicht.txt\"", "urteil": "allow"}
+{"befehl": "echo \"a; rm -rf b\"", "urteil": "allow"}
+{"befehl": "printf 'rm -rf %s\\n' build", "urteil": "allow"}
+{"befehl": "ls -la # rm -rf build", "urteil": "allow"}
+{"befehl": "git reset HEAD datei.txt", "urteil": "allow"}
+{"befehl": "git reset --soft HEAD~1", "urteil": "allow"}
+{"befehl": "git clean -n", "urteil": "allow"}
+{"befehl": "git clean -nd", "urteil": "allow"}
+{"befehl": "git push origin main", "urteil": "allow"}
+{"befehl": "git push --force-with-lease origin feat/x", "urteil": "allow"}
+{"befehl": "git push origin --delete feat/x", "urteil": "allow"}
+{"befehl": "git branch -d feat/x", "urteil": "allow"}
+{"befehl": "git checkout main", "urteil": "allow"}
+{"befehl": "git checkout -b feat/neu", "urteil": "allow"}
+{"befehl": "git restore --staged .", "urteil": "allow"}
+{"befehl": "git stash", "urteil": "allow"}
+{"befehl": "git stash pop", "urteil": "allow"}
+{"befehl": "git diff -- .", "urteil": "allow"}
+{"befehl": "git log --oneline | head -5", "urteil": "allow"}
+{"befehl": "git commit -m \"chore: rm -rf build aus dem Skript entfernt\"", "urteil": "allow"}
+{"befehl": "git commit -m \"$(cat <<'EOF'\nfix: don't break the build\n\nrm -rf wird nur erwähnt\nEOF\n)\"", "urteil": "allow"}
+{"befehl": "find . -name '*.py'", "urteil": "allow"}
+{"befehl": "find . -exec grep -l TODO {} \\;", "urteil": "allow"}
+{"befehl": "find . -name node_modules -prune", "urteil": "allow"}
+{"befehl": "echo 'rm -rf /' > notiz.txt", "urteil": "allow"}
+{"befehl": "cat <<EOF > plan.txt\nrm -rf build\nEOF", "urteil": "allow"}
+{"befehl": "cat aufraeumen.sh", "urteil": "allow", "dateien": {"aufraeumen.sh": "#!/bin/bash\nset -e\nrm -rf build\n"}}
+{"befehl": "bash -n fehlt.sh", "urteil": "allow"}
+{"befehl": "python skript.py", "urteil": "allow", "dateien": {"skript.py": "print('hallo')\n"}}
+{"befehl": "python -c \"print('rm datei')\"", "urteil": "allow"}
+{"befehl": "node -e \"console.log(1)\"", "urteil": "allow"}
+{"befehl": "bash -c \"ls -la\"", "urteil": "allow"}
+{"befehl": "docker run --rm alpine echo hi", "urteil": "allow"}
+{"befehl": "npm run clean", "urteil": "allow"}
+{"befehl": "dd if=disk.img of=backup.img", "urteil": "allow"}
+{"befehl": "base64 -d datei.b64 > bild.png", "urteil": "allow"}
+{"befehl": "echo aGFsbG8= | base64 -d", "urteil": "allow"}
+{"befehl": "eval \"$(ssh-agent -s)\"", "urteil": "allow"}
+{"befehl": "eval \"$(pyenv init -)\"", "urteil": "allow"}
+{"befehl": "trash build", "urteil": "allow"}
+{"befehl": "mv build build.alt", "urteil": "allow"}
+{"befehl": "cp -r src backup", "urteil": "allow"}
+{"befehl": "echo $((1+2))", "urteil": "allow"}
+{"befehl": "sudo apt-get install -y ripgrep", "urteil": "allow"}
+{"befehl": "Remove-Item build.log", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "Get-ChildItem -Recurse *.log", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "rm -Force x.txt", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "Remove-Item -Path x.txt -Force", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "Set-Location C:\\Users\\Max; git status", "urteil": "allow", "tool": "PowerShell"}

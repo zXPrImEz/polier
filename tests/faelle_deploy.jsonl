@@ -1,0 +1,143 @@
+{"befehl": "scp build.tar user@server:/var/www/", "urteil": "ask"}
+{"befehl": "scp -P 2222 app.zip deploy@203.0.113.7:~", "urteil": "ask"}
+{"befehl": "scp -r dist/ host:/srv/app", "urteil": "ask"}
+{"befehl": "rsync -avz dist/ user@server:/var/www/app", "urteil": "ask"}
+{"befehl": "rsync -e \"ssh -p 22\" -a ./ host:/srv", "urteil": "ask"}
+{"befehl": "rsync -a dist/ rsync://mirror.example.org/app", "urteil": "ask"}
+{"befehl": "sftp user@server", "urteil": "ask"}
+{"befehl": "sftp -b batch.txt user@host", "urteil": "ask"}
+{"befehl": "ssh user@server \"systemctl restart app\"", "urteil": "ask"}
+{"befehl": "ssh server ls /var/www", "urteil": "ask"}
+{"befehl": "ssh -p 2222 deploy@host ./deploy.sh", "urteil": "ask"}
+{"befehl": "ssh -i ~/.ssh/id_ed25519 host 'docker compose up -d'", "urteil": "ask"}
+{"befehl": "ssh -t host sudo reboot", "urteil": "ask"}
+{"befehl": "git push heroku main", "urteil": "ask"}
+{"befehl": "git push production", "urteil": "ask"}
+{"befehl": "git push prod HEAD:main", "urteil": "ask"}
+{"befehl": "git push live main", "urteil": "ask"}
+{"befehl": "git push dokku main", "urteil": "ask"}
+{"befehl": "vercel --prod", "urteil": "ask"}
+{"befehl": "vercel deploy --prod", "urteil": "ask"}
+{"befehl": "npx vercel --prod", "urteil": "ask"}
+{"befehl": "npx vercel@latest --prod", "urteil": "ask"}
+{"befehl": "pnpm dlx vercel --prod --yes", "urteil": "ask"}
+{"befehl": "vercel promote https://app-abc.vercel.app", "urteil": "ask"}
+{"befehl": "vercel rollback", "urteil": "ask"}
+{"befehl": "netlify deploy --prod", "urteil": "ask"}
+{"befehl": "netlify deploy --prod --dir=dist", "urteil": "ask"}
+{"befehl": "npx netlify-cli deploy --prod", "urteil": "ask"}
+{"befehl": "firebase deploy", "urteil": "ask"}
+{"befehl": "firebase deploy --only hosting", "urteil": "ask"}
+{"befehl": "npx firebase-tools deploy", "urteil": "ask"}
+{"befehl": "fly deploy", "urteil": "ask"}
+{"befehl": "flyctl deploy --remote-only", "urteil": "ask"}
+{"befehl": "wrangler deploy", "urteil": "ask"}
+{"befehl": "npx wrangler publish", "urteil": "ask"}
+{"befehl": "wrangler pages deploy dist", "urteil": "ask"}
+{"befehl": "railway up", "urteil": "ask"}
+{"befehl": "serverless deploy --stage prod", "urteil": "ask"}
+{"befehl": "sls deploy", "urteil": "ask"}
+{"befehl": "npx cdk deploy", "urteil": "ask"}
+{"befehl": "cdk destroy", "urteil": "ask"}
+{"befehl": "terraform apply", "urteil": "ask"}
+{"befehl": "terraform apply -auto-approve", "urteil": "ask"}
+{"befehl": "terraform destroy", "urteil": "ask"}
+{"befehl": "tofu apply", "urteil": "ask"}
+{"befehl": "pulumi up --yes", "urteil": "ask"}
+{"befehl": "pulumi destroy", "urteil": "ask"}
+{"befehl": "kubectl apply -f k8s/", "urteil": "ask"}
+{"befehl": "kubectl -n prod delete pod web-1", "urteil": "ask"}
+{"befehl": "kubectl rollout restart deployment/web", "urteil": "ask"}
+{"befehl": "kubectl scale deploy web --replicas=0", "urteil": "ask"}
+{"befehl": "helm upgrade --install web ./chart", "urteil": "ask"}
+{"befehl": "helm uninstall web", "urteil": "ask"}
+{"befehl": "eb deploy", "urteil": "ask"}
+{"befehl": "kamal deploy", "urteil": "ask"}
+{"befehl": "cap production deploy", "urteil": "ask"}
+{"befehl": "dep deploy production", "urteil": "ask"}
+{"befehl": "gcloud app deploy", "urteil": "ask"}
+{"befehl": "gcloud run deploy web --image eu.gcr.io/app/web", "urteil": "ask"}
+{"befehl": "az webapp deploy --src-path app.zip", "urteil": "ask"}
+{"befehl": "aws s3 sync dist/ s3://bucket/", "urteil": "ask"}
+{"befehl": "aws s3 cp index.html s3://bucket/index.html", "urteil": "ask"}
+{"befehl": "aws cloudformation deploy --template-file t.yml --stack-name app", "urteil": "ask"}
+{"befehl": "npm publish", "urteil": "ask"}
+{"befehl": "npm publish --access public", "urteil": "ask"}
+{"befehl": "pnpm publish", "urteil": "ask"}
+{"befehl": "yarn npm publish", "urteil": "ask"}
+{"befehl": "bun publish", "urteil": "ask"}
+{"befehl": "cargo publish", "urteil": "ask"}
+{"befehl": "twine upload dist/*", "urteil": "ask"}
+{"befehl": "python -m twine upload dist/*", "urteil": "ask"}
+{"befehl": "gem push polier-0.1.0.gem", "urteil": "ask"}
+{"befehl": "poetry publish --build", "urteil": "ask"}
+{"befehl": "uv publish", "urteil": "ask"}
+{"befehl": "dotnet nuget push app.nupkg", "urteil": "ask"}
+{"befehl": "docker push registry.example.com/app:latest", "urteil": "ask"}
+{"befehl": "docker stack deploy -c compose.yml app", "urteil": "ask"}
+{"befehl": "eas submit -p ios", "urteil": "ask"}
+{"befehl": "fastlane ios release", "urteil": "ask"}
+{"befehl": "gh release create v1.0.0", "urteil": "ask"}
+{"befehl": "ansible-playbook site.yml", "urteil": "ask"}
+{"befehl": "npm run deploy", "urteil": "ask"}
+{"befehl": "npm run deploy:prod", "urteil": "ask"}
+{"befehl": "pnpm run release", "urteil": "ask"}
+{"befehl": "yarn deploy", "urteil": "ask"}
+{"befehl": "bun run publish:npm", "urteil": "ask"}
+{"befehl": "make deploy", "urteil": "ask"}
+{"befehl": "just release", "urteil": "ask"}
+{"befehl": "task deploy", "urteil": "ask"}
+{"befehl": "vercel --prod", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "bash -c \"vercel --prod\"", "urteil": "ask"}
+{"befehl": "cd app && firebase deploy", "urteil": "ask"}
+{"befehl": "npm run build && npx vercel --prod", "urteil": "ask"}
+{"befehl": "deploy.sh", "urteil": "ask", "dateien": {"deploy.sh": "npm run build\nrsync -a dist/ user@server:/srv/app\n"}}
+{"befehl": "./deploy.sh", "urteil": "ask", "dateien": {"deploy.sh": "npm run build\nrsync -a dist/ user@server:/srv/app\n"}}
+{"befehl": "vercel", "urteil": "allow"}
+{"befehl": "vercel dev", "urteil": "allow"}
+{"befehl": "vercel deploy", "urteil": "allow"}
+{"befehl": "netlify deploy", "urteil": "allow"}
+{"befehl": "netlify dev", "urteil": "allow"}
+{"befehl": "firebase emulators:start", "urteil": "allow"}
+{"befehl": "fly status", "urteil": "allow"}
+{"befehl": "wrangler dev", "urteil": "allow"}
+{"befehl": "terraform plan", "urteil": "allow"}
+{"befehl": "terraform init", "urteil": "allow"}
+{"befehl": "pulumi preview", "urteil": "allow"}
+{"befehl": "kubectl get pods", "urteil": "allow"}
+{"befehl": "kubectl describe deploy web", "urteil": "allow"}
+{"befehl": "kubectl apply --dry-run=client -f k8s/", "urteil": "allow"}
+{"befehl": "helm template ./chart", "urteil": "allow"}
+{"befehl": "helm list", "urteil": "allow"}
+{"befehl": "npm publish --dry-run", "urteil": "allow"}
+{"befehl": "cargo publish --dry-run", "urteil": "allow"}
+{"befehl": "npm run build", "urteil": "allow"}
+{"befehl": "npm run dev", "urteil": "allow"}
+{"befehl": "pnpm deploy ./out", "urteil": "allow"}
+{"befehl": "make build", "urteil": "allow"}
+{"befehl": "make test", "urteil": "allow"}
+{"befehl": "git push origin main", "urteil": "allow"}
+{"befehl": "git push -u origin feat/x", "urteil": "allow"}
+{"befehl": "git push upstream main", "urteil": "allow"}
+{"befehl": "scp user@server:/var/log/app.log .", "urteil": "allow"}
+{"befehl": "rsync -av src/ backup/", "urteil": "allow"}
+{"befehl": "rsync -a C:/projekte/app/ D:/sicherung/app/", "urteil": "allow"}
+{"befehl": "ssh -T git@github.com", "urteil": "allow"}
+{"befehl": "ssh server", "urteil": "allow"}
+{"befehl": "ssh-keygen -t ed25519", "urteil": "allow"}
+{"befehl": "ssh-add ~/.ssh/id_ed25519", "urteil": "allow"}
+{"befehl": "docker build -t app .", "urteil": "allow"}
+{"befehl": "docker compose up -d", "urteil": "allow"}
+{"befehl": "docker pull nginx", "urteil": "allow"}
+{"befehl": "gh pr create --fill", "urteil": "allow"}
+{"befehl": "gh release view", "urteil": "allow"}
+{"befehl": "aws s3 ls", "urteil": "allow"}
+{"befehl": "aws s3 cp s3://bucket/x.txt .", "urteil": "allow"}
+{"befehl": "gcloud config list", "urteil": "allow"}
+{"befehl": "echo \"vercel --prod\"", "urteil": "allow"}
+{"befehl": "grep -r \"deploy\" .", "urteil": "allow"}
+{"befehl": "cat deploy.sh", "urteil": "allow"}
+{"befehl": "npm install", "urteil": "allow"}
+{"befehl": "git commit -m \"release v1\"", "urteil": "allow"}
+{"befehl": "eas build", "urteil": "allow"}
+{"befehl": "ansible --version", "urteil": "allow"}
