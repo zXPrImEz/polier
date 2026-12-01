@@ -1,6 +1,6 @@
 {
   "name": "polier",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Bauplan, Bauaufsicht und Abnahme für Claude Code: stoppt gefährliche Befehle per Hook, bevor sie laufen.",
   "license": "Apache-2.0"
 }
