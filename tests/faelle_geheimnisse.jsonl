@@ -1,0 +1,101 @@
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"config.py": "API_KEY = '<<OPENAI>>'\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"config.py": "API_KEY = '<<OPENAI>>'\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"config.py": "API_KEY = ''\n"}, "aenderungen": {"config.py": "API_KEY = '<<OPENAI>>'\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"config.py": "# Konfiguration\nAPI_KEY = '<<OPENAI>>'\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/config.py": "API_KEY = '<<OPENAI>>'\n"}}
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"src/settings.ts": "API_KEY = '<<ANTHROPIC>>'\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"src/settings.ts": "API_KEY = '<<ANTHROPIC>>'\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"src/settings.ts": "API_KEY = ''\n"}, "aenderungen": {"src/settings.ts": "API_KEY = '<<ANTHROPIC>>'\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"src/settings.ts": "# Konfiguration\nAPI_KEY = '<<ANTHROPIC>>'\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/src/settings.ts": "API_KEY = '<<ANTHROPIC>>'\n"}}
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"app.json": "API_KEY = '<<AWS>>'\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"app.json": "API_KEY = '<<AWS>>'\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"app.json": "API_KEY = ''\n"}, "aenderungen": {"app.json": "API_KEY = '<<AWS>>'\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"app.json": "# Konfiguration\nAPI_KEY = '<<AWS>>'\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/app.json": "API_KEY = '<<AWS>>'\n"}}
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"deploy.yaml": "<<PRIVATE>>\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"deploy.yaml": "<<PRIVATE>>\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"deploy.yaml": "API_KEY = ''\n"}, "aenderungen": {"deploy.yaml": "<<PRIVATE>>\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"deploy.yaml": "# Konfiguration\n<<PRIVATE>>\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/deploy.yaml": "<<PRIVATE>>\n"}}
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"README.md": "API_KEY = '<<GITHUB>>'\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"README.md": "API_KEY = '<<GITHUB>>'\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"README.md": "API_KEY = ''\n"}, "aenderungen": {"README.md": "API_KEY = '<<GITHUB>>'\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"README.md": "# Konfiguration\nAPI_KEY = '<<GITHUB>>'\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/README.md": "API_KEY = '<<GITHUB>>'\n"}}
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"lib/client.js": "API_KEY = '<<GITHUBPAT>>'\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"lib/client.js": "API_KEY = '<<GITHUBPAT>>'\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"lib/client.js": "API_KEY = ''\n"}, "aenderungen": {"lib/client.js": "API_KEY = '<<GITHUBPAT>>'\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"lib/client.js": "# Konfiguration\nAPI_KEY = '<<GITHUBPAT>>'\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/lib/client.js": "API_KEY = '<<GITHUBPAT>>'\n"}}
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"config.py": "API_KEY = '<<GITLAB>>'\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"config.py": "API_KEY = '<<GITLAB>>'\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"config.py": "API_KEY = ''\n"}, "aenderungen": {"config.py": "API_KEY = '<<GITLAB>>'\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"config.py": "# Konfiguration\nAPI_KEY = '<<GITLAB>>'\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/config.py": "API_KEY = '<<GITLAB>>'\n"}}
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"src/settings.ts": "API_KEY = '<<SLACK>>'\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"src/settings.ts": "API_KEY = '<<SLACK>>'\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"src/settings.ts": "API_KEY = ''\n"}, "aenderungen": {"src/settings.ts": "API_KEY = '<<SLACK>>'\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"src/settings.ts": "# Konfiguration\nAPI_KEY = '<<SLACK>>'\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/src/settings.ts": "API_KEY = '<<SLACK>>'\n"}}
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"app.json": "API_KEY = '<<GOOGLE>>'\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"app.json": "API_KEY = '<<GOOGLE>>'\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"app.json": "API_KEY = ''\n"}, "aenderungen": {"app.json": "API_KEY = '<<GOOGLE>>'\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"app.json": "# Konfiguration\nAPI_KEY = '<<GOOGLE>>'\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/app.json": "API_KEY = '<<GOOGLE>>'\n"}}
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"deploy.yaml": "API_KEY = '<<STRIPE>>'\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"deploy.yaml": "API_KEY = '<<STRIPE>>'\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"deploy.yaml": "API_KEY = ''\n"}, "aenderungen": {"deploy.yaml": "API_KEY = '<<STRIPE>>'\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"deploy.yaml": "# Konfiguration\nAPI_KEY = '<<STRIPE>>'\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/deploy.yaml": "API_KEY = '<<STRIPE>>'\n"}}
+{"befehl": "git commit -m 'feat: client'", "urteil": "deny", "git": "gestaged", "dateien": {"README.md": "API_KEY = '<<NPM>>'\n"}}
+{"befehl": "git add . && git commit -m 'feat: client'", "urteil": "deny", "git": "init", "dateien": {"README.md": "API_KEY = '<<NPM>>'\n"}}
+{"befehl": "git commit -am 'fix: key'", "urteil": "deny", "git": "committet", "dateien": {"README.md": "API_KEY = ''\n"}, "aenderungen": {"README.md": "API_KEY = '<<NPM>>'\n"}}
+{"befehl": "cd . && git add -A; git commit -m wip", "urteil": "deny", "git": "init", "dateien": {"README.md": "# Konfiguration\nAPI_KEY = '<<NPM>>'\n"}}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "deny", "git": "gestaged", "dateien": {"x/README.md": "API_KEY = '<<NPM>>'\n"}}
+{"befehl": "git commit -m 'chore: env'", "urteil": "deny", "git": "gestaged", "dateien": {".env": "DEBUG=1\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {".env.local": "DEBUG=1\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"config/.env.production": "DEBUG=0\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"id_rsa": "kein echter Schlüssel\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"certs/server.key": "x\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"cert.p12": "x\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"android/release.jks": "x\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {".netrc": "machine x\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {".pypirc": "[pypi]\n"}}
+{"befehl": "git add .env && git commit -m x", "urteil": "deny", "git": "init", "dateien": {".env": "A=1\n"}}
+{"befehl": "git -c user.name=Max commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"k.py": "K='<<AWS>>'\n"}}
+{"befehl": "git commit --all -m x", "urteil": "deny", "git": "committet", "dateien": {"k.py": "K=''\n"}, "aenderungen": {"k.py": "K='<<NPM>>'\n"}}
+{"befehl": "git commit -a -m x", "urteil": "deny", "git": "committet", "dateien": {"k.py": "K=''\n"}, "aenderungen": {"k.py": "K='<<SLACK>>'\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"id.pem": "<<PRIVATE>>\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"k.txt": "<<OPENAI>>\n"}, "tool": "PowerShell"}
+{"befehl": "git commit -m 'feat: app'", "urteil": "allow", "git": "gestaged", "dateien": {"app.py": "def f():\n    return 1\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {".env.example": "OPENAI_API_KEY=\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {".env.sample": "KEY=sk-...\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {".env.template": "KEY=\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"config/.env.dist": "KEY=\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"id_rsa.pub": "ssh-ed25519 AAAA max@example.com\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"ca.pem": "-----BEGIN CERTIFICATE-----\nMIIB\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"plan.md": "risk-assessment-for-the-whole-project\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"req.txt": "scikit-learn\nsk-learn-wrapper\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"doc.md": "AWS-Schlüssel beginnen mit AKIA.\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"doc.md": "GitHub-Tokens beginnen mit ghp_.\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"t.py": "KEY = 'sk-test'\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"t.py": "KEY = os.environ['OPENAI_API_KEY']\n"}}
+{"befehl": "git add . && git commit -m x", "urteil": "allow", "git": "init", "dateien": {".gitignore": ".env\n", ".env": "KEY=<<OPENAI>>\n", "app.py": "print(1)\n"}}
+{"befehl": "git commit -am 'chore: Schlüssel entfernt'", "urteil": "allow", "git": "committet", "dateien": {"k.py": "K='<<AWS>>'\n"}, "aenderungen": {"k.py": "K=os.environ['K']\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "committet", "dateien": {"k.py": "K=''\n"}, "aenderungen": {"k.py": "K='<<AWS>>'\n"}}
+{"befehl": "git status", "urteil": "allow", "git": "gestaged", "dateien": {"k.py": "K='<<AWS>>'\n"}}
+{"befehl": "git diff --cached", "urteil": "allow", "git": "gestaged", "dateien": {"k.py": "K='<<AWS>>'\n"}}
+{"befehl": "git log -p", "urteil": "allow", "git": "committet", "dateien": {"k.py": "K=''\n"}}
+{"befehl": "git commit -m x", "urteil": "allow"}
+{"befehl": "git commit --amend --no-edit", "urteil": "allow", "git": "committet", "dateien": {"a.py": "x = 1\n"}}
+{"befehl": "echo \"<<OPENAI>>\"", "urteil": "allow"}
+{"befehl": "git add app.py", "urteil": "allow", "git": "init", "dateien": {"app.py": "K='<<AWS>>'\n"}}
+{"befehl": "git commit -m 'docs: .env erklärt'", "urteil": "allow", "git": "gestaged", "dateien": {"docs/env.md": "Lege eine .env an.\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"translations/de.key.txt": "Hallo\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"tests/fixtures.py": "TOKEN = 'ghp_kurz'\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"ci.yml": "env:\n  NPM_TOKEN: <<NPM>>\n"}}
+{"befehl": "git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"notes.txt": "alt: <<GITLAB>>\n"}}
+{"befehl": "git add src && git commit -m x", "urteil": "deny", "git": "init", "dateien": {"src/k.ts": "export const k = '<<STRIPE>>'\n"}}
+{"befehl": "cd sub && git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"sub/k.py": "K='<<GOOGLE>>'\n"}}
+{"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"src/app.ts": "const task = 'task-runner-for-the-whole-team'\n"}}

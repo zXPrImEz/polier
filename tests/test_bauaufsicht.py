@@ -1,0 +1,178 @@
+"""Schickt jeden Fall aus tests/faelle_*.jsonl durch die Bauaufsicht und vergleicht das Urteil.
+
+Ein Fall ist eine JSON-Zeile:
+  befehl     der Befehl, den Claude ausführen will
+  urteil     deny, ask oder allow
+  tool       optional, Bash (Standard) oder PowerShell
+  dateien    optional, {Pfad: Inhalt}, die vorher im Arbeitsordner angelegt werden
+  git        optional: init (nur git init), gestaged (git add -A) oder committet (add + commit)
+  aenderungen optional, {Pfad: Inhalt}, die nach dem git-Schritt geschrieben werden
+
+Platzhalter wie <<AWS>> werden erst hier zu echt aussehenden Schlüsseln, damit keiner im Repo steht.
+<<ENC:text>> wird zu text als PowerShell-EncodedCommand.
+"""
+
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+WURZEL = Path(__file__).resolve().parent.parent
+HOOKS = WURZEL / "hooks"
+sys.path.insert(0, str(HOOKS))
+
+import bauaufsicht  # noqa: E402
+
+MINDESTENS = 100
+PLATZHALTER = {
+    "<<OPENAI>>": "sk-" + "proj-" + "a1B2c3D4" * 4,
+    "<<ANTHROPIC>>": "sk-" + "ant-api03-" + "Zq8" * 10,
+    "<<AWS>>": "AKIA" + "QWERTZUIOP" + "ASDF12",
+    "<<PRIVATE>>": "-----BEGIN " + "RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----",
+    "<<GITHUB>>": "ghp" + "_" + "A1b2C3d4E5" * 4,
+    "<<GITHUBPAT>>": "github" + "_pat_" + "11ABCDEFG0" * 3,
+    "<<GITLAB>>": "glpat" + "-" + "x7Yz" * 6,
+    "<<SLACK>>": "xoxb" + "-" + "1234567890-abcdefghij",
+    "<<GOOGLE>>": "AIza" + "Sy" + "B" * 33,
+    "<<STRIPE>>": "sk" + "_live_" + "4eC39HqLyjWD" * 2,
+    "<<NPM>>": "npm" + "_" + "a1b2c3" * 6,
+}
+
+
+def ersetze(text):
+    for alt, neu in PLATZHALTER.items():
+        text = text.replace(alt, neu)
+    return re.sub(
+        r"<<ENC:(.*?)>>", lambda m: base64.b64encode(m.group(1).encode("utf-16-le")).decode("ascii"), text, flags=re.S
+    )
+
+
+def git(cwd, *args):
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+
+def schreibe(ordner, dateien):
+    for name, inhalt in (dateien or {}).items():
+        pfad = Path(ordner) / name
+        pfad.parent.mkdir(parents=True, exist_ok=True)
+        pfad.write_text(ersetze(inhalt), encoding="utf-8", newline="\n")
+
+
+def baue_ordner(fall, ordner):
+    if fall.get("git"):
+        git(ordner, "init", "-q")
+        git(ordner, "config", "user.email", "max.mustermann@example.com")
+        git(ordner, "config", "user.name", "Max Mustermann")
+    schreibe(ordner, fall.get("dateien"))
+    if fall.get("git") in ("gestaged", "committet"):
+        git(ordner, "add", "-A")
+    if fall.get("git") == "committet":
+        git(ordner, "commit", "-q", "-m", "Basis")
+    schreibe(ordner, fall.get("aenderungen"))
+
+
+def urteil(fall, ordner):
+    daten = {
+        "tool_name": fall.get("tool", "Bash"),
+        "tool_input": {"command": ersetze(fall["befehl"])},
+        "cwd": ordner,
+    }
+    befund = bauaufsicht.entscheide(daten)
+    return (befund["urteil"], befund["schranke"], befund["grund"]) if befund else ("allow", "", "")
+
+
+class Fallsammlungen(unittest.TestCase):
+    def test_alle_faelle(self):
+        dateien = sorted((WURZEL / "tests").glob("faelle_*.jsonl"))
+        self.assertTrue(dateien)
+        for datei in dateien:
+            faelle = [json.loads(z) for z in datei.read_text(encoding="utf-8").splitlines() if z.strip()]
+            with self.subTest(sammlung=datei.name, anzahl=len(faelle)):
+                self.assertGreaterEqual(len(faelle), MINDESTENS)
+            for nummer, fall in enumerate(faelle, 1):
+                with self.subTest(sammlung=datei.name, nummer=nummer, befehl=fall["befehl"]):
+                    with tempfile.TemporaryDirectory() as ordner:
+                        baue_ordner(fall, ordner)
+                        ergebnis, schranke, grund = urteil(fall, ordner)
+                    self.assertEqual(ergebnis, fall["urteil"], f"{schranke}: {grund}")
+
+
+class HookAufruf(unittest.TestCase):
+    """Der Hook als eigener Prozess, so wie Claude Code ihn startet."""
+
+    def setUp(self):
+        self.ordner = tempfile.TemporaryDirectory()
+        self.addCleanup(self.ordner.cleanup)
+
+    def starte(self, eingabe, modus=None):
+        umgebung = {**os.environ, "CLAUDE_PROJECT_DIR": self.ordner.name}
+        umgebung.pop("POLIER_MODUS", None)
+        if modus:
+            umgebung["POLIER_MODUS"] = modus
+        if not isinstance(eingabe, str):
+            eingabe = json.dumps({**eingabe, "cwd": self.ordner.name})
+        return subprocess.run(
+            [sys.executable, str(HOOKS / "bauaufsicht.py")],
+            input=eingabe.encode("utf-8"),
+            capture_output=True,
+            env=umgebung,
+            timeout=10,
+        )
+
+    def entscheidung(self, ergebnis):
+        if not ergebnis.stdout.strip():
+            return "allow"
+        return json.loads(ergebnis.stdout)["hookSpecificOutput"]["permissionDecision"]
+
+    def tagebuch(self):
+        pfad = Path(self.ordner.name) / ".polier" / "bautagebuch.jsonl"
+        return [json.loads(z) for z in pfad.read_text(encoding="utf-8").splitlines()]
+
+    def test_unlesbare_eingabe_haelt_an(self):
+        self.assertEqual(self.starte("kein json").returncode, 2)
+        self.assertEqual(self.starte("[1, 2]").returncode, 2)
+
+    def test_sperre_mit_grund_und_ausweg(self):
+        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}})
+        self.assertEqual(ergebnis.returncode, 0)
+        ausgabe = json.loads(ergebnis.stdout)["hookSpecificOutput"]
+        self.assertEqual(ausgabe["permissionDecision"], "deny")
+        self.assertIn("Löschen", ausgabe["permissionDecisionReason"])
+        self.assertIn("Sicherer Weg", ausgabe["permissionDecisionReason"])
+        self.assertTrue(ergebnis.stdout.isascii())
+
+    def test_deploy_fragt_nach(self):
+        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "vercel --prod"}})
+        self.assertEqual(self.entscheidung(ergebnis), "ask")
+
+    def test_umlaute_kommen_an(self):
+        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": 'rm -rf "Übungen"'}})
+        self.assertEqual(self.entscheidung(ergebnis), "deny")
+        self.assertEqual(self.tagebuch()[-1]["befehl"], 'rm -rf "Übungen"')
+
+    def test_powershell_wird_geprueft(self):
+        ergebnis = self.starte({"tool_name": "PowerShell", "tool_input": {"command": "Remove-Item -Recurse build"}})
+        self.assertEqual(self.entscheidung(ergebnis), "deny")
+
+    def test_andere_werkzeuge_laufen_durch(self):
+        ergebnis = self.starte({"tool_name": "Edit", "tool_input": {"file_path": "a.txt"}})
+        self.assertEqual(self.entscheidung(ergebnis), "allow")
+
+    def test_schattenlauf_laesst_durch_und_protokolliert(self):
+        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}}, modus="schatten")
+        self.assertEqual(self.entscheidung(ergebnis), "allow")
+        eintrag = self.tagebuch()[-1]
+        self.assertEqual((eintrag["urteil"], eintrag["modus"]), ("deny", "schatten"))
+
+    def test_fragen_statt_sperren(self):
+        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}}, modus="fragen")
+        self.assertEqual(self.entscheidung(ergebnis), "ask")
+
+
+if __name__ == "__main__":
+    unittest.main()
