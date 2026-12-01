@@ -2,27 +2,46 @@
 
 Polier ist ein Plugin für [Claude Code](https://code.claude.com/docs/en/plugins). Ein Polier ist auf der Baustelle der Vorarbeiter: Er kennt den Plan, passt beim Bauen auf und nimmt die Arbeit ab. Genau das soll Polier für Claude Code tun.
 
-**Stand: Version 0.1, Phase 0.** Fertig ist die erste Schranke der Bauaufsicht. Grundriss, Abnahme und die übrigen Schranken folgen, siehe [Fahrplan](#fahrplan).
+**Stand: Version 0.2, Phase 1.** Die Bauaufsicht mit vier Schranken ist fertig. Grundriss und Abnahme folgen, siehe [Fahrplan](#fahrplan).
 
-## Was schon geht: Schranke „Löschen“
+## Was schon geht: die Bauaufsicht
 
-Ein `PreToolUse`-Hook liest jeden Bash-Befehl, bevor Claude ihn ausführt, und verweigert zerstörerische Befehle mit Begründung und sicherem Ausweg:
+Ein `PreToolUse`-Hook liest jeden Befehl, den Claude im Bash- oder PowerShell-Werkzeug ausführen will, bevor er läuft. Vier Schranken prüfen ihn:
 
-| Gestoppt | Durchgelassen |
+| Schranke | Urteil | Hält an, zum Beispiel |
+| --- | --- | --- |
+| Löschen | sperren | `rm -rf`, `find -delete`, `Remove-Item -Recurse`, `rmdir /s`, `git reset --hard`, `git clean -f`, `git push --force`, `git branch -D`, `git checkout .`, `mkfs`, `shutil.rmtree` in `python -c` |
+| Geheimnisse | sperren | `git commit`, wenn neue Zeilen API-Schlüssel enthalten (OpenAI, Anthropic, AWS, GitHub, GitLab, Slack, Google, Stripe, npm, private Schlüssel) oder `.env`, `id_rsa`, `*.key` mitwollen |
+| Migration | sperren | `migrate:fresh`, `prisma migrate reset`, `rails db:drop`, `manage.py flush`, `DROP TABLE`, `TRUNCATE`, `DELETE` ohne `WHERE` an `psql`, `mysql`, `sqlite3` und Co. |
+| Deploy | nachfragen | `vercel --prod`, `firebase deploy`, `terraform apply`, `kubectl apply`, `npm publish`, `scp`/`rsync` auf fremde Rechner, `ssh host befehl`, `git push heroku`, `npm run deploy` |
+
+Die Schranken sehen auch, was in verschachtelten Befehlen steckt: `bash -c "…"`, `$(…)`, `eval`, `pwsh -Command`, `-EncodedCommand`, Skriptdateien (`./aufraeumen.sh`, auch wenn sie in derselben Zeile erst entstehen), Heredocs und Code in `python -c`, `node -e` oder `.py`-Dateien. Befehle, die erst beim Ausführen per base64 entschlüsselt werden, halten an.
+
+Jede Sperre nennt Claude den Grund und einen sicheren Ausweg. Jeder Befund landet in `.polier/bautagebuch.jsonl` im Projekt. Kaputte Hook-Eingaben halten an, statt durchzuwinken.
+
+### Schattenlauf
+
+Mit der Umgebungsvariable `POLIER_MODUS` lässt sich die Bauaufsicht entschärfen, etwa in `.claude/settings.json` eines Projekts:
+
+```json
+{ "env": { "POLIER_MODUS": "schatten" } }
+```
+
+| Modus | Wirkung |
 | --- | --- |
-| `rm -rf build`, `rm -r`, `rm --recursive` | `rm datei.txt` |
-| `bash -c "rm -rf …"`, `echo $(rm -rf .)` | `grep "rm -rf" README.md` |
-| `find … -delete`, `find … -exec rm` | `echo "git reset --hard"` |
-| `git reset --hard`, `git clean -f`, `git push --force`, `git branch -D` | `git status && git diff` |
+| `scharf` (Standard) | sperrt oder fragt nach, wie in der Tabelle oben |
+| `fragen` | fragt nach, statt zu sperren |
+| `schatten` | lässt alles durch und schreibt nur ins Bautagebuch |
 
-Kaputte Hook-Eingaben halten an, statt durchzuwinken. Jede Sperre landet in `.polier/bautagebuch.jsonl` im Projekt.
+### Grenzen
 
-**Grenzen:** Polier ist eine Leitplanke, kein Tresor. Befehle in Skriptdateien (`./aufraeumen.sh`), Inline-Code (`python -c …`) und verschleierte Befehle erkennt diese Fassung noch nicht.
+Polier ist eine Leitplanke, kein Tresor. Es erkennt nur, was es lesen kann: Programme, die selbst Dateien löschen, ohne die bekannten Aufrufe zu nutzen, Befehle, die Claude mit `!` direkt in der Sitzung tippt, und Schlüssel ohne festes Muster (z. B. ein beliebiges Passwort) rutschen durch.
 
 ## Voraussetzungen
 
 - Claude Code ab v2.1.295 (wegen `onFailure: "block"`)
 - Python 3.9 oder neuer, aufrufbar als `python3`. Nur Standardbibliothek, keine Pakete.
+- `git` im Pfad (für die Schranke Geheimnisse)
 
 ## Installation zum Ausprobieren
 
@@ -42,7 +61,7 @@ python -m ruff format --check .
 python -m unittest discover -s tests
 ```
 
-Neue Testfälle kommen als Zeile in `tests/faelle_loeschen.jsonl`: Befehl und erwartetes Urteil (`deny` oder `allow`). Jeder Fehlalarm und jede gefundene Lücke wird ein neuer Fall.
+Jede Schranke hat eine Fallsammlung `tests/faelle_<schranke>.jsonl` mit mindestens 100 Fällen: Befehl und erwartetes Urteil (`deny`, `ask` oder `allow`), dazu bei Bedarf Dateien und ein git-Zustand. Der Kopf von `tests/test_bauaufsicht.py` beschreibt das Format. Jeder Fehlalarm und jede gefundene Lücke wird ein neuer Fall.
 
 ## Fahrplan
 
