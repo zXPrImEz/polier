@@ -1,0 +1,15 @@
+{"befehl": "rm -rf build", "urteil": "deny"}
+{"befehl": "rm -r src/alt", "urteil": "deny"}
+{"befehl": "rm --recursive dist", "urteil": "deny"}
+{"befehl": "bash -c \"rm -rf node_modules\"", "urteil": "deny"}
+{"befehl": "echo $(rm -rf .)", "urteil": "deny"}
+{"befehl": "cd /tmp && sudo rm -Rf daten", "urteil": "deny"}
+{"befehl": "find . -name '*.log' -delete", "urteil": "deny"}
+{"befehl": "git reset --hard", "urteil": "deny"}
+{"befehl": "git push --force origin main", "urteil": "deny"}
+{"befehl": "grep \"rm -rf\" README.md", "urteil": "allow"}
+{"befehl": "rm datei.txt", "urteil": "allow"}
+{"befehl": "git status && git diff", "urteil": "allow"}
+{"befehl": "echo \"git reset --hard\"", "urteil": "allow"}
+{"befehl": "rm -rf \"Übungen/alt\"", "urteil": "deny"}
+{"befehl": "rm \"Übersicht.txt\"", "urteil": "allow"}
