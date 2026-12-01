@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Polier-Bauaufsicht: prüft jeden Bash- und PowerShell-Befehl mit allen Schranken, bevor er läuft.
+
+Liest das Hook-JSON von Claude Code auf stdin. Nur Python-Standardbibliothek.
+Umgebungsvariable POLIER_MODUS: "scharf" (Standard) sperrt, "fragen" fragt statt zu sperren,
+"schatten" lässt alles durch und schreibt nur ins Bautagebuch.
+"""
+
+import json
+import os
+import sys
+import time
+
+import schranke_deploy
+import schranke_geheimnisse
+import schranke_loeschen
+import schranke_migration
+from befehl import Code, Teil, zerlege
+
+SCHRANKEN = [schranke_loeschen, schranke_geheimnisse, schranke_migration, schranke_deploy]
+WERKZEUGE = {"Bash", "PowerShell"}
+
+
+def _pruefe(schranke, teile, codes, kontext):
+    for teil in teile:
+        grund = hasattr(schranke, "pruefe_teil") and schranke.pruefe_teil(teil)
+        if grund:
+            return grund
+    for code in codes:
+        grund = hasattr(schranke, "pruefe_code") and schranke.pruefe_code(code)
+        if grund:
+            return grund
+    return hasattr(schranke, "pruefe_alle") and schranke.pruefe_alle(teile, kontext)
+
+
+def entscheide(daten):
+    """Gibt den schwersten Befund zurück: {"urteil", "schranke", "grund", "ausweg"} oder None."""
+    if daten.get("tool_name") not in WERKZEUGE:
+        return None
+    befehl = (daten.get("tool_input") or {}).get("command")
+    if not isinstance(befehl, str) or not befehl.strip():
+        return None
+    if daten["tool_name"] == "PowerShell":
+        befehl = befehl.replace("`", "").replace("\\", "/")  # Backtick und Backslash sind dort keine Escapes
+    kontext = {"cwd": daten.get("cwd") or os.getcwd()}
+    alles = list(zerlege(befehl, kontext))
+    teile = [t for t in alles if isinstance(t, Teil)]
+    codes = [c for c in alles if isinstance(c, Code)]
+    befunde = []
+    for schranke in SCHRANKEN:
+        grund = _pruefe(schranke, teile, codes, {"cwd": daten.get("cwd") or os.getcwd()})
+        if grund:
+            befunde.append(
+                {"urteil": schranke.URTEIL, "schranke": schranke.NAME, "grund": grund, "ausweg": schranke.AUSWEG}
+            )
+    befunde.sort(key=lambda b: b["urteil"] != "deny")
+    return befunde[0] if befunde else None
+
+
+def ins_bautagebuch(eintrag, cwd):
+    ordner = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR") or cwd, ".polier")
+    try:
+        os.makedirs(ordner, exist_ok=True)
+        with open(os.path.join(ordner, "bautagebuch.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(eintrag, ensure_ascii=False) + "\n")
+    except OSError:
+        pass  # Protokoll ist nett, aber kein Grund zum Durchwinken
+
+
+def main():
+    try:
+        # Bytes selbst als UTF-8 lesen: Windows nimmt sonst cp1252 und verstümmelt Umlaute.
+        daten = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+        if not isinstance(daten, dict):
+            raise ValueError
+    except ValueError:
+        print("Polier: Hook-Eingabe unlesbar, Befehl wird angehalten.", file=sys.stderr)
+        sys.exit(2)  # im Zweifel anhalten
+    befund = entscheide(daten)
+    if not befund:
+        sys.exit(0)
+    modus = os.environ.get("POLIER_MODUS", "scharf").lower()
+    ins_bautagebuch(
+        {
+            "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "schranke": befund["schranke"],
+            "urteil": befund["urteil"],
+            "modus": modus,
+            "befehl": daten["tool_input"]["command"],
+            "grund": befund["grund"],
+        },
+        daten.get("cwd") or os.getcwd(),
+    )
+    if modus == "schatten":
+        sys.exit(0)
+    urteil = "ask" if modus == "fragen" else befund["urteil"]
+    antwort = {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": urteil,
+            "permissionDecisionReason": f"Polier-Schranke {befund['schranke']}: {befund['grund']}. "
+            f"Sicherer Weg: {befund['ausweg']}",
+        }
+    }
+    print(json.dumps(antwort))  # ASCII-JSON, egal welche Konsole
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

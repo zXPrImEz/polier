@@ -2,13 +2,13 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
             "command": "python3",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/schranke_loeschen.py"
+              "${CLAUDE_PLUGIN_ROOT}/hooks/bauaufsicht.py"
             ],
             "timeout": 10,
             "onFailure": "block"

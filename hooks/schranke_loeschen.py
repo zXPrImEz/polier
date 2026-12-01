@@ -1,117 +1,123 @@
-#!/usr/bin/env python3
-"""Polier-Schranke "Löschen": verweigert zerstörerische Befehle, bevor sie laufen.
+"""Polier-Schranke "Löschen": hält zerstörerische Befehle an, bevor sie laufen."""
 
-Liest das Hook-JSON von Claude Code auf stdin. Nur Python-Standardbibliothek.
-"""
-
-import json
-import os
 import re
-import shlex
-import sys
-import time
 
-PRAEFIXE = {"sudo", "env", "nohup", "time", "xargs", "command", "exec"}
-SHELLS = {"bash", "sh", "zsh", "dash"}
-GIT_GEFAHR = [
-    ("reset", "--hard"),
-    ("clean", "-f"),
-    ("clean", "-fd"),
-    ("clean", "-fdx"),
-    ("push", "--force"),
-    ("push", "-f"),
-    ("branch", "-D"),
+from befehl import INTERPRETER, POWERSHELLS, SHELLS, basis, git_unterbefehl, kurzflags, ohne_runner
+
+NAME = "Löschen"
+URTEIL = "deny"
+AUSWEG = "Änderungen mit 'git stash -u' sichern oder einzelne Dateien benennen und den Nutzer fragen."
+
+RM_KURZ = set("dfiIPrRvWx")
+PS_LOESCHEN = {"remove-item", "ri", "del", "erase", "rd", "rmdir", "rm"}
+AUSFUEHREND = SHELLS | POWERSHELLS | INTERPRETER | {"eval", "iex", "invoke-expression"}
+
+CODE = [
+    (re.compile(r"\b(?:rmtree|remove_tree)\b"), "Code löscht ganze Ordner (rmtree)"),
+    (re.compile(r"\b(?:rm|rmdir)(?:Sync)?\s*\([^)]*recursive\s*:\s*true", re.S), "Node-Code löscht Ordner rekursiv"),
+    (re.compile(r"\b(?:rimraf|removeSync|emptyDirSync|emptyDir)\b"), "Code löscht ganze Ordner"),
+    (re.compile(r"\bFileUtils\.(?:rm_rf|rm_r|remove_dir|remove_entry)"), "Ruby-Code löscht ganze Ordner"),
+    (re.compile(r"\bos\.removedirs\s*\("), "Code löscht Ordner"),
+    (re.compile(r"\brm\s+-[a-zA-Z]*[rR]|['\"]rm['\"]\s*,\s*['\"]-[a-zA-Z]*[rR]"), "Code ruft rm -r auf"),
+    (
+        re.compile(r"\bgit['\",\s]+(?:reset['\",\s]+--hard|clean['\",\s]+-[a-zA-Z]*f|push['\",\s]+(?:-f|--force)\b)"),
+        "Code ruft ein zerstörerisches git-Kommando auf",
+    ),
+    (re.compile(r"Remove-Item[^\n;]*\s-r", re.I), "Code löscht mit Remove-Item rekursiv"),
 ]
 
 
-def teilbefehle(befehl):
-    """Zerlegt eine Befehlszeile an ; && || | und Zeilenumbrüchen.
-    Inhalte von $( ... ) und `...` werden zusätzlich geprüft."""
-    innen = re.findall(r"\$\(([^()]*)\)|`([^`]*)`", befehl)
-    teile = re.split(r"&&|\|\||;|\||\n", befehl)
-    teile += [a or b for a, b in innen]
-    return [t.strip() for t in teile if t.strip()]
+def _rm(args):
+    for a in args:
+        if a == "--recursive":
+            return True
+        if a.startswith("-") and not a.startswith("--"):
+            flags = a[1:]
+            if set(flags) <= RM_KURZ:
+                if "r" in flags.lower():
+                    return True
+            elif "recurse".startswith(flags.lower()):  # PowerShell: rm -Recurse, -rec
+                return True
+    return False
 
 
-def pruefe(teil):
-    """Gibt einen Grund zurück, wenn der Teilbefehl gefährlich ist, sonst None."""
-    try:
-        w = shlex.split(teil)
-    except ValueError:
-        return "Befehl ist nicht eindeutig lesbar (offene Anführungszeichen)"
-    while w and (w[0] in PRAEFIXE or re.match(r"^\w+=", w[0])):
-        w = w[1:]
-    if not w:
-        return None
-    prog = w[0].rsplit("/", 1)[-1]
+def _find(args):
+    if "-delete" in args:
+        return True
+    return any(
+        a in ("-exec", "-execdir", "-ok") and i + 1 < len(args) and basis(args[i + 1]) == "rm"
+        for i, a in enumerate(args)
+    )
 
-    if prog in SHELLS and "-c" in w:  # bash -c "rm -rf ..."
-        i = w.index("-c")
-        if i + 1 < len(w):
-            for t in teilbefehle(w[i + 1]):
-                grund = pruefe(t)
-                if grund:
-                    return grund
-    if prog == "rm":
-        kurz = "".join(x[1:] for x in w[1:] if x.startswith("-") and not x.startswith("--"))
-        if "r" in kurz.lower() or "--recursive" in w:
-            return "rm -r löscht ganze Ordner"
-    if prog == "find" and ("-delete" in w or ("-exec" in w and "rm" in w)):
-        return "find löscht Dateien in Massen"
-    if prog == "git" and len(w) > 1:
-        for unter, flag in GIT_GEFAHR:
-            if w[1] == unter and flag in w[2:]:
-                return f"git {unter} {flag} verwirft Arbeit"
+
+def _git(w):
+    sub, rest, _ = git_unterbefehl(w, "")
+    kurz = kurzflags(rest)
+    if sub == "reset" and "--hard" in rest:
+        return "git reset --hard verwirft alle Änderungen"
+    if sub == "clean" and ("f" in kurz or "--force" in rest) and "n" not in kurz and "--dry-run" not in rest:
+        return "git clean -f löscht alle nicht versionierten Dateien"
+    if sub == "push" and ("f" in kurz or "--force" in rest or any(a.startswith("+") for a in rest)):
+        return "git push --force überschreibt fremde Arbeit auf dem Server"
+    if sub == "branch" and (
+        "D" in kurz or (("d" in kurz or "--delete" in rest) and ("f" in kurz or "--force" in rest))
+    ):
+        return "git branch -D löscht einen Zweig samt nicht gemergter Arbeit"
+    if sub in ("checkout", "restore") and "." in rest and "--staged" not in rest:
+        return f"git {sub} . verwirft alle Änderungen im Arbeitsordner"
+    if sub == "stash" and rest[:1] == ["clear"]:
+        return "git stash clear löscht alle gesicherten Änderungen"
     return None
 
 
-def ins_bautagebuch(eintrag):
-    ordner = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR", "."), ".polier")
-    try:
-        os.makedirs(ordner, exist_ok=True)
-        with open(os.path.join(ordner, "bautagebuch.jsonl"), "a", encoding="utf-8") as f:
-            f.write(json.dumps(eintrag, ensure_ascii=False) + "\n")
-    except OSError:
-        pass  # Protokoll ist nett, aber kein Grund zum Durchwinken
+def pruefe_teil(teil):
+    w = teil.woerter
+    if w is None:
+        return "Befehl ist nicht eindeutig lesbar (" + (teil.herkunft or "offene Anführungszeichen") + ")"
+    if not w:
+        return None
+    p, args = teil.prog, w[1:]
+    lower = [a.lower() for a in args]
+    if p == "rm" and _rm(args):
+        return "rm -r löscht ganze Ordner"
+    if p in PS_LOESCHEN and (
+        any(a.startswith("-r") and "recurse".startswith(a[1:].split(":")[0]) for a in lower) or "/s" in lower
+    ):
+        return f"{w[0]} löscht ganze Ordner"
+    if basis(ohne_runner(w)[0] if ohne_runner(w) else "") == "rimraf":
+        return "rimraf löscht ganze Ordner"
+    if p == "find" and _find(args):
+        return "find löscht Dateien in Massen"
+    if p == "git":
+        return _git(w)
+    if p.startswith("mkfs") or p in ("wipefs", "shred", "format-volume", "clear-disk"):
+        return f"{p} zerstört Daten auf einem Laufwerk"
+    if p == "dd" and any(a.startswith("of=/dev/") for a in args):
+        return "dd überschreibt ein Laufwerk"
+    return None
 
 
-def main():
-    try:
-        # Bytes selbst als UTF-8 lesen: Windows nimmt sonst cp1252 und verstümmelt Umlaute.
-        daten = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-    except (json.JSONDecodeError, ValueError):
-        print("Polier: Hook-Eingabe unlesbar, Befehl wird angehalten.", file=sys.stderr)
-        sys.exit(2)  # im Zweifel anhalten
-    if daten.get("tool_name") != "Bash":
-        sys.exit(0)
-    befehl = (daten.get("tool_input") or {}).get("command", "")
-    for teil in teilbefehle(befehl):
-        grund = pruefe(teil)
-        if grund:
-            ins_bautagebuch(
-                {
-                    "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                    "schranke": "loeschen",
-                    "befehl": befehl,
-                    "grund": grund,
-                }
-            )
-            print(
-                json.dumps(
-                    {
-                        "hookSpecificOutput": {
-                            "hookEventName": "PreToolUse",
-                            "permissionDecision": "deny",
-                            "permissionDecisionReason": f"Polier-Schranke Löschen: {grund}. Sicherer Weg: "
-                            "Änderungen mit 'git stash -u' sichern oder einzelne Dateien "
-                            "benennen und den Nutzer fragen.",
-                        }
-                    }
-                )
-            )  # ASCII-JSON, egal welche Konsole
-            sys.exit(0)
-    sys.exit(0)
+def pruefe_code(code):
+    for muster, grund in CODE:
+        if muster.search(code.text):
+            return f"{grund} ({code.herkunft})"
+    return None
 
 
-if __name__ == "__main__":
-    main()
+def _entschluesselt(t, roh):
+    w = set(t.woerter or [])
+    return (
+        (t.prog == "base64" and bool({"-d", "--decode", "-D"} & w))
+        or (t.prog == "openssl" and {"base64", "-d"} <= w)
+        or (t.prog == "xxd" and "-r" in w)
+        or (t.prog == "certutil" and "-decode" in roh)
+    )
+
+
+def pruefe_alle(teile, kontext):
+    """Verschleierte Befehle werden erst beim Ausführen entschlüsselt und lassen sich nicht prüfen."""
+    roh = " ".join(t.roh.lower() for t in teile)
+    entschluesselt = "frombase64string" in roh or any(_entschluesselt(t, roh) for t in teile)
+    if entschluesselt and any(t.prog in AUSFUEHREND for t in teile):
+        return "Befehl wird erst beim Ausführen entschlüsselt und lässt sich nicht prüfen"
+    return None
