@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Polier-Skizze: baut aus .polier/skizze.json einen klickbaren Ablauf als eine HTML-Datei.
+
+Claude beschreibt nur die Abläufe als JSON. Layout, Navigation, Tastaturbedienung und Dark Mode kommen von hier,
+sind also in jeder Skizze gleich gut und kosten keine Tokens.
+
+Aufruf: python skizze.py [Projektordner]. Exit-Code 1 mit einer Liste, wenn die Beschreibung Lücken hat.
+
+Format von .polier/skizze.json:
+{"projekt": "Name", "ablaeufe": [{"name": "…", "rolle": "…", "schritte": [
+  {"titel": "Was die Person sieht", "text": "optional", "felder": [{"name": "Feld", "wert": "Beispiel"}],
+   "aktion": "Verb der Handlung, führt zum nächsten Schritt", "regel": "optional, Regel aus dem Grundriss",
+   "fehler": [{"aktion": "Was den Fehler auslöst", "titel": "Was schiefging", "meldung": "Fehlertext mit Ausweg",
+               "zurueck": "optional, Beschriftung für den Weg zurück"}]}]}]}
+"""
+
+import html
+import json
+import sys
+import time
+from pathlib import Path
+
+STIL = """
+:root{--grund:#f6f6f4;--flaeche:#fff;--linie:#d4d4cf;--text:#1d1d1b;--leise:#66665f;--akzent:#1f5fbf;
+color-scheme:light dark;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);
+background:var(--grund)}
+@media (prefers-color-scheme:dark){:root{--grund:#161615;--flaeche:#1f1f1d;--linie:#3a3a36;--text:#ececea;
+--leise:#a3a39c;--akzent:#8ab4ff}}
+body{margin:0;display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+nav{border-right:1px solid var(--linie);padding:24px 16px;font-size:14px}
+nav h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--leise);
+margin:24px 8px 8px}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 8px;border-radius:6px;
+color:inherit;font:inherit;cursor:pointer}
+nav button:hover{background:var(--flaeche)}
+nav button[aria-current="true"]{background:var(--flaeche);box-shadow:inset 0 0 0 1px var(--linie);font-weight:600}
+main{padding:32px 48px}
+.bildschirm{display:none;max-width:760px}.bildschirm.aktiv{display:block}
+.ort{color:var(--leise);font-size:13px;margin:0 0 4px}
+h1{font-size:22px;margin:0 0 16px}
+.rahmen{background:var(--flaeche);border:1px dashed var(--linie);border-radius:8px;padding:24px;display:grid;gap:12px}
+.rahmen p{margin:0}
+label{display:grid;gap:4px;font-size:14px}
+input{font:inherit;padding:8px 10px;border:1px solid var(--linie);border-radius:6px;background:var(--grund);
+color:inherit}
+.aktionen{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.weiter{padding:8px 14px;border:1px solid var(--akzent);border-radius:6px;background:var(--akzent);
+color:var(--flaeche);font:inherit;cursor:pointer}
+.neben{padding:8px 14px;border:1px solid var(--linie);border-radius:6px;background:none;color:inherit;font:inherit;
+cursor:pointer}
+.fehler{border-left:3px solid #c2410c;padding:8px 12px;background:var(--grund)}
+.regel{color:var(--leise);font-size:13px;border-top:1px solid var(--linie);padding-top:12px;margin-top:24px}
+:focus-visible{outline:2px solid var(--akzent);outline-offset:2px}
+@media (max-width:720px){body{grid-template-columns:1fr}nav{border-right:0;border-bottom:1px solid var(--linie)}
+main{padding:24px 16px}}
+"""
+SKRIPT = """
+const zeige=(id)=>{const ziel=document.getElementById(id)?id:document.querySelector(".bildschirm").id;
+document.querySelectorAll(".bildschirm").forEach((s)=>s.classList.toggle("aktiv",s.id===ziel));
+document.querySelectorAll("nav [data-ziel]").forEach((b)=>b.setAttribute("aria-current",String(b.dataset.ziel===ziel)));
+history.replaceState(null,"","#"+ziel);document.getElementById(ziel).querySelector("h1").focus({preventScroll:true});};
+document.querySelectorAll(".bildschirm h1").forEach((h)=>h.setAttribute("tabindex","-1"));
+document.addEventListener("click",(e)=>{const k=e.target.closest("[data-ziel]");if(k)zeige(k.dataset.ziel);});
+zeige(location.hash.slice(1));
+"""
+
+
+def pruefe(daten):
+    """Gibt die Lücken der Beschreibung zurück, in Worten, die Claude direkt beheben kann."""
+    if not isinstance(daten, dict) or not isinstance(daten.get("ablaeufe"), list) or not daten["ablaeufe"]:
+        return ['Es fehlt die Liste "ablaeufe" mit mindestens einem Ablauf']
+    befunde = []
+    if not daten.get("projekt"):
+        befunde.append('"projekt" fehlt')
+    for a, ablauf in enumerate(daten["ablaeufe"], 1):
+        ort = f"Ablauf {a}"
+        if not isinstance(ablauf, dict) or not ablauf.get("name"):
+            befunde.append(f'{ort}: "name" fehlt')
+            continue
+        ort = f'Ablauf "{ablauf["name"]}"'
+        schritte = ablauf.get("schritte")
+        if not isinstance(schritte, list) or not schritte:
+            befunde.append(f'{ort}: "schritte" fehlt oder ist leer')
+            continue
+        for s, schritt in enumerate(schritte, 1):
+            if not isinstance(schritt, dict) or not schritt.get("titel"):
+                befunde.append(f'{ort}, Schritt {s}: "titel" fehlt')
+                continue
+            if s < len(schritte) and not schritt.get("aktion"):
+                befunde.append(f'{ort}, Schritt {s}: "aktion" fehlt, damit führt nichts zum nächsten Schritt')
+            for f, fehler in enumerate(schritt.get("fehler") or [], 1):
+                for feld in ("aktion", "titel", "meldung"):
+                    if not isinstance(fehler, dict) or not fehler.get(feld):
+                        befunde.append(f'{ort}, Schritt {s}, Fehlerfall {f}: "{feld}" fehlt')
+    return befunde
+
+
+def baue(daten):
+    """Gibt (HTML, Anzahl Bildschirme, Anzahl Fehlerfälle) zurück."""
+    e = html.escape
+    navigation, bildschirme, fehlerzahl = [], [], 0
+    for a, ablauf in enumerate(daten["ablaeufe"], 1):
+        schritte = ablauf["schritte"]
+        rolle = f" · Rolle: {e(str(ablauf['rolle']))}" if ablauf.get("rolle") else ""
+        navigation.append(f"<h2>{e(str(ablauf['name']))}</h2>")
+        for s, schritt in enumerate(schritte, 1):
+            kennung = f"a{a}-s{s}"
+            navigation.append(f'<button type="button" data-ziel="{kennung}">{s}. {e(str(schritt["titel"]))}</button>')
+            inhalt = [f"<p>{e(str(schritt['text']))}</p>"] if schritt.get("text") else []
+            for feld in schritt.get("felder") or []:
+                wert = e(str(feld.get("wert", "")), quote=True)
+                inhalt.append(f'<label>{e(str(feld.get("name", "")))} <input value="{wert}"></label>')
+            rahmen = f'<div class="rahmen">{"".join(inhalt)}</div>' if inhalt else ""
+            letzter = s == len(schritte)
+            ziel = f"a{a}-s1" if letzter else f"a{a}-s{s + 1}"
+            text = schritt.get("aktion") or "Zurück zum Anfang"
+            art = "neben" if letzter else "weiter"
+            knoepfe = [f'<button type="button" class="{art}" data-ziel="{ziel}">{e(str(text))}</button>']
+            for f, fehler in enumerate(schritt.get("fehler") or [], 1):
+                fehlerzahl += 1
+                fkennung = f"{kennung}-f{f}"
+                knoepfe.append(
+                    f'<button type="button" class="neben" data-ziel="{fkennung}">{e(str(fehler["aktion"]))}</button>'
+                )
+                navigation.append(
+                    f'<button type="button" data-ziel="{fkennung}">Fehler: {e(str(fehler["titel"]))}</button>'
+                )
+                zurueck = e(str(fehler.get("zurueck") or "Erneut versuchen"))
+                bildschirme.append(
+                    f'<section class="bildschirm" id="{fkennung}" aria-labelledby="{fkennung}-t">'
+                    f'<p class="ort">{e(str(ablauf["name"]))} · Fehlerfall zu Schritt {s}</p>'
+                    f'<h1 id="{fkennung}-t">{e(str(fehler["titel"]))}</h1>'
+                    f'<div class="rahmen"><p class="fehler" role="alert">{e(str(fehler["meldung"]))}</p></div>'
+                    f'<div class="aktionen"><button type="button" class="weiter" data-ziel="{kennung}">{zurueck}'
+                    "</button></div>"
+                    "</section>"
+                )
+            regel = f'<p class="regel">Regel: {e(str(schritt["regel"]))}</p>' if schritt.get("regel") else ""
+            bildschirme.append(
+                f'<section class="bildschirm" id="{kennung}" aria-labelledby="{kennung}-t">'
+                f'<p class="ort">{e(str(ablauf["name"]))} · Schritt {s} von {len(schritte)}{rolle}</p>'
+                f'<h1 id="{kennung}-t">{e(str(schritt["titel"]))}</h1>{rahmen}'
+                f'<div class="aktionen">{"".join(knoepfe)}</div>{regel}</section>'
+            )
+    projekt = e(str(daten["projekt"]))
+    stand = e(str(daten.get("stand") or time.strftime("%Y-%m-%d")))
+    seite = (
+        f'<!doctype html>\n<html lang="de">\n<head>\n<meta charset="utf-8">\n'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Skizze: {projekt}</title>\n'
+        f"<style>{STIL}</style>\n</head>\n<body>\n"
+        f'<nav aria-label="Abläufe"><strong>{projekt}</strong>'
+        f'<p class="ort">Skizze aus .polier/grundriss.md, Stand {stand}</p>{"".join(navigation)}</nav>\n'
+        f"<main>{''.join(bildschirme)}</main>\n<script>{SKRIPT}</script>\n</body>\n</html>\n"
+    )
+    return seite, len(bildschirme), fehlerzahl
+
+
+def main():
+    for strom in (sys.stdout, sys.stderr):
+        strom.reconfigure(encoding="utf-8")  # Windows-Konsolen nutzen sonst cp1252 und verstümmeln Umlaute
+    ordner = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve() / ".polier"
+    try:
+        daten = json.loads((ordner / "skizze.json").read_text(encoding="utf-8"))
+    except OSError:
+        sys.exit(".polier/skizze.json fehlt")
+    except ValueError as fehler:
+        sys.exit(f".polier/skizze.json ist kein gültiges JSON: {fehler}")
+    befunde = pruefe(daten)
+    if befunde:
+        sys.exit("\n".join(f"- {b}" for b in befunde))
+    seite, bildschirme, fehler = baue(daten)
+    (ordner / "skizze.html").write_text(seite, encoding="utf-8", newline="\n")
+    ziel = ordner / "skizze.html"
+    print(f"{len(daten['ablaeufe'])} Abläufe, {bildschirme} Bildschirme, davon {fehler} Fehlerfälle: {ziel}")
+
+
+if __name__ == "__main__":
+    main()
