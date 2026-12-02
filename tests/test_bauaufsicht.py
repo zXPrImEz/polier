@@ -7,6 +7,7 @@ Ein Fall ist eine JSON-Zeile:
   dateien    optional, {Pfad: Inhalt}, die vorher im Arbeitsordner angelegt werden
   git        optional: init (nur git init), gestaged (git add -A) oder committet (add + commit)
   aenderungen optional, {Pfad: Inhalt}, die nach dem git-Schritt geschrieben werden
+  szene      optional: "repo" oder "sauber", siehe baue_szene()
 
 Platzhalter wie <<AWS>> werden erst hier zu echt aussehenden Schlüsseln, damit keiner im Repo steht.
 <<ENC:text>> wird zu text als PowerShell-EncodedCommand.
@@ -27,6 +28,10 @@ HOOKS = WURZEL / "hooks"
 sys.path.insert(0, str(HOOKS))
 
 import bauaufsicht  # noqa: E402
+import schranke_loeschen  # noqa: E402
+
+# Die Testordner liegen selbst im Temp-Ordner. Ohne das wäre dort jedes Löschen erlaubt.
+schranke_loeschen.TEMP_WURZELN = []
 
 MINDESTENS = 100
 PLATZHALTER = {
@@ -63,11 +68,50 @@ def schreibe(ordner, dateien):
         pfad.write_text(ersetze(inhalt), encoding="utf-8", newline="\n")
 
 
+def git_init(ordner):
+    git(ordner, "init", "-q", "-b", "main")
+    git(ordner, "config", "user.email", "max.mustermann@example.com")
+    git(ordner, "config", "user.name", "Max Mustermann")
+
+
+def baue_szene(name, ordner):
+    """Ein kleines Projekt mit allem, was die Schranke Löschen unterscheiden muss.
+
+    sauber: src/ und scripts/ committet, build/, node_modules/, .env und .data/ ignoriert, sonst nichts offen.
+            Zweig "fertig" steckt schon in main, Zweig "offen" hat einen eigenen Commit.
+    repo:   wie sauber, dazu ungesicherte Arbeit: geaendert.txt verändert, notizen/ neu und nicht committet.
+    """
+    git_init(ordner)
+    schreibe(
+        ordner,
+        {
+            ".gitignore": "build/\nnode_modules/\n.env\n.data/\n*.pyc\n",
+            "src/app.py": "print('hallo')\n",
+            "geaendert.txt": "alt\n",
+            "scripts/clean.sh": "rm -rf notizen\n",
+        },
+    )
+    git(ordner, "add", "-A")
+    git(ordner, "commit", "-q", "-m", "Basis")
+    git(ordner, "branch", "fertig")
+    git(ordner, "checkout", "-q", "-b", "offen")
+    schreibe(ordner, {"offen.txt": "nur hier\n"})
+    git(ordner, "add", "-A")
+    git(ordner, "commit", "-q", "-m", "Offene Arbeit")
+    git(ordner, "checkout", "-q", "main")
+    schreibe(
+        ordner,
+        {"build/out.js": "x\n", "node_modules/x/index.js": "x\n", ".env": "A=1\n", ".data/pg/db.bin": "x\n"},
+    )
+    if name == "repo":
+        schreibe(ordner, {"geaendert.txt": "neu\n", "notizen/idee.md": "Idee\n"})
+
+
 def baue_ordner(fall, ordner):
+    if fall.get("szene"):
+        baue_szene(fall["szene"], ordner)
     if fall.get("git"):
-        git(ordner, "init", "-q")
-        git(ordner, "config", "user.email", "max.mustermann@example.com")
-        git(ordner, "config", "user.name", "Max Mustermann")
+        git_init(ordner)
     schreibe(ordner, fall.get("dateien"))
     if fall.get("git") in ("gestaged", "committet"):
         git(ordner, "add", "-A")
@@ -138,7 +182,7 @@ class HookAufruf(unittest.TestCase):
         self.assertEqual(self.starte("[1, 2]").returncode, 2)
 
     def test_sperre_mit_grund_und_ausweg(self):
-        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}})
+        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf ."}})
         self.assertEqual(ergebnis.returncode, 0)
         ausgabe = json.loads(ergebnis.stdout)["hookSpecificOutput"]
         self.assertEqual(ausgabe["permissionDecision"], "deny")
@@ -151,12 +195,12 @@ class HookAufruf(unittest.TestCase):
         self.assertEqual(self.entscheidung(ergebnis), "ask")
 
     def test_umlaute_kommen_an(self):
-        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": 'rm -rf "Übungen"'}})
+        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf . # Übungen"}})
         self.assertEqual(self.entscheidung(ergebnis), "deny")
-        self.assertEqual(self.tagebuch()[-1]["befehl"], 'rm -rf "Übungen"')
+        self.assertEqual(self.tagebuch()[-1]["befehl"], "rm -rf . # Übungen")
 
     def test_powershell_wird_geprueft(self):
-        ergebnis = self.starte({"tool_name": "PowerShell", "tool_input": {"command": "Remove-Item -Recurse build"}})
+        ergebnis = self.starte({"tool_name": "PowerShell", "tool_input": {"command": "Remove-Item -Recurse ."}})
         self.assertEqual(self.entscheidung(ergebnis), "deny")
 
     def test_andere_werkzeuge_laufen_durch(self):
@@ -164,13 +208,29 @@ class HookAufruf(unittest.TestCase):
         self.assertEqual(self.entscheidung(ergebnis), "allow")
 
     def test_schattenlauf_laesst_durch_und_protokolliert(self):
-        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}}, modus="schatten")
+        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf ."}}, modus="schatten")
         self.assertEqual(self.entscheidung(ergebnis), "allow")
         eintrag = self.tagebuch()[-1]
         self.assertEqual((eintrag["urteil"], eintrag["modus"]), ("deny", "schatten"))
 
+    def test_temp_ordner_darf_geloescht_werden(self):
+        (Path(self.ordner.name) / "build").mkdir()
+        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}})
+        self.assertEqual(self.entscheidung(ergebnis), "allow")
+
+    def test_vertraute_hosts_ohne_nachfrage(self):
+        eingabe = {"tool_name": "Bash", "tool_input": {"command": "ssh max@server.example.com uptime"}}
+        self.assertEqual(self.entscheidung(self.starte(eingabe)), "ask")
+        os.environ["POLIER_VERTRAUTE_HOSTS"] = "server.example.com, 203.0.113.7"
+        self.addCleanup(os.environ.pop, "POLIER_VERTRAUTE_HOSTS", None)
+        self.assertEqual(self.entscheidung(self.starte(eingabe)), "allow")
+        eingabe["tool_input"]["command"] = "scp app.zip max@203.0.113.7:/srv/"
+        self.assertEqual(self.entscheidung(self.starte(eingabe)), "allow")
+        eingabe["tool_input"]["command"] = "ssh max@anderer.example.com uptime"
+        self.assertEqual(self.entscheidung(self.starte(eingabe)), "ask")
+
     def test_fragen_statt_sperren(self):
-        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}}, modus="fragen")
+        ergebnis = self.starte({"tool_name": "Bash", "tool_input": {"command": "rm -rf ."}}, modus="fragen")
         self.assertEqual(self.entscheidung(ergebnis), "ask")
 
 

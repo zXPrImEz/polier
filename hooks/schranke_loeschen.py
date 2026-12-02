@@ -1,23 +1,72 @@
-"""Polier-Schranke "Löschen": hält zerstörerische Befehle an, bevor sie laufen."""
+"""Polier-Schranke "Löschen": hält Befehle an, bei denen ungesicherte Arbeit verloren ginge.
 
+Maßstab ist nicht, ob ein Befehl gefährlich aussieht, sondern ob sich sein Schaden rückgängig machen lässt:
+erlaubt  Ziel liegt im Temp-Ordner, ist von Git ignoriert, vollständig committet oder existiert nicht
+deny     Ziel enthält nicht committete Arbeit (Ausweg: erst committen oder stashen) oder ist eine Katastrophe
+ask      Ziel lässt sich nicht auflösen oder liegt außerhalb von Git: ein Mensch entscheidet
+"""
+
+import os
 import re
+import subprocess
+import tempfile
 
-from befehl import INTERPRETER, POWERSHELLS, SHELLS, basis, git_unterbefehl, kurzflags, ohne_runner
+from befehl import (
+    INTERPRETER,
+    POWERSHELLS,
+    SHELLS,
+    basis,
+    git_unterbefehl,
+    kurzflags,
+    norm,
+    ohne_runner,
+    ohne_zeichenketten,
+    setze_ein,
+    umleitung,
+)
 
 NAME = "Löschen"
 URTEIL = "deny"
-AUSWEG = "Änderungen mit 'git stash -u' sichern oder einzelne Dateien benennen und den Nutzer fragen."
+AUSWEG = (
+    "Ungesicherte Arbeit erst committen oder mit 'git stash -u' sichern, dann ist der Befehl erlaubt. "
+    "Sonst einzelne Dateien benennen oder den Nutzer fragen."
+)
+
+# Die Rückschau stellt das ab: dort fehlen Ziele nur, weil sie längst gelöscht sind.
+FEHLENDES_IST_HARMLOS = True
 
 RM_KURZ = set("dfiIPrRvWx")
-PS_LOESCHEN = {"remove-item", "ri", "del", "erase", "rd", "rmdir", "rm"}
+PS_LOESCHEN = {"remove-item", "ri", "del", "erase", "rd", "rmdir"}
+PS_MIT_WERT = {"-include", "-exclude", "-filter", "-erroraction", "-ea", "-stream", "-credential"}
 AUSFUEHREND = SHELLS | POWERSHELLS | INTERPRETER | {"eval", "iex", "invoke-expression"}
+HAUPTZWEIGE = ("HEAD", "origin/HEAD", "origin/main", "origin/master", "main", "master")
+HEIKLE_WOERTER = re.compile(
+    r"(?<![\w./-])(rm|rmdir|rd|del|erase|ri|remove-item|rimraf|find|git|dd|shred|wipefs|mkfs[\w.]*|format-volume"
+    r"|clear-disk|bash|sh|zsh|pwsh|powershell|cmd|eval|iex|invoke-expression|python3?|node|perl|ruby|php|xargs)"
+    r"(?![\w./-])",
+    re.I,
+)
+PLATZHALTER = re.compile(r"[*?\[]")
+# Von Git ignoriert, aber nicht neu erzeugbar: lokale Daten und Geheimnisse
+DATEN = re.compile(
+    r"(^|/)(\.env[^/]*|[^/]*\.(db|sqlite3?|dump|bak|key|pem)|\.?data|uploads?|storage|backups?|volumes?|secrets?)(/|$)",
+    re.I,
+)
 
-CODE = [
-    (re.compile(r"\b(?:rmtree|remove_tree)\b"), "Code löscht ganze Ordner (rmtree)"),
-    (re.compile(r"\b(?:rm|rmdir)(?:Sync)?\s*\([^)]*recursive\s*:\s*true", re.S), "Node-Code löscht Ordner rekursiv"),
-    (re.compile(r"\b(?:rimraf|removeSync|emptyDirSync|emptyDir)\b"), "Code löscht ganze Ordner"),
-    (re.compile(r"\bFileUtils\.(?:rm_rf|rm_r|remove_dir|remove_entry)"), "Ruby-Code löscht ganze Ordner"),
-    (re.compile(r"\bos\.removedirs\s*\("), "Code löscht Ordner"),
+CODE = {
+    "python": [(re.compile(r"\b(?:rmtree|removedirs)\s*\("), "Python-Code löscht ganze Ordner")],
+    "js": [
+        (
+            re.compile(r"\b(?:rm|rmdir)(?:Sync)?\s*\([^)]*recursive\s*:\s*true", re.S),
+            "Node-Code löscht Ordner rekursiv",
+        ),
+        (re.compile(r"\b(?:rimraf|removeSync|emptyDirSync|emptyDir)\s*\("), "Node-Code löscht ganze Ordner"),
+    ],
+    "ruby": [(re.compile(r"\bFileUtils\.(?:rm_rf|rm_r|remove_dir|remove_entry)"), "Ruby-Code löscht ganze Ordner")],
+    "perl": [(re.compile(r"\b(?:rmtree|remove_tree)\b"), "Perl-Code löscht ganze Ordner")],
+}
+STARTET_BEFEHLE = re.compile(r"\b(?:system|popen|subprocess|exec\w*|spawn\w*|run|shell_exec|passthru)\b|\$\(|`")
+CODE_ALLE = [
     (re.compile(r"\brm\s+-[a-zA-Z]*[rR]|['\"]rm['\"]\s*,\s*['\"]-[a-zA-Z]*[rR]"), "Code ruft rm -r auf"),
     (
         re.compile(r"\bgit['\",\s]+(?:reset['\",\s]+--hard|clean['\",\s]+-[a-zA-Z]*f|push['\",\s]+(?:-f|--force)\b)"),
@@ -27,69 +76,268 @@ CODE = [
 ]
 
 
-def _rm(args):
+def _schluessel(pfad):
+    return os.path.normcase(os.path.normpath(norm(pfad))).replace("\\", "/").rstrip("/")
+
+
+def _temp_wurzeln():
+    kandidaten = {tempfile.gettempdir(), "/tmp", "/var/tmp"} | {os.environ.get(n) for n in ("TMPDIR", "TEMP", "TMP")}
+    return sorted(_schluessel(k) for k in kandidaten if k)
+
+
+TEMP_WURZELN = _temp_wurzeln()
+
+
+def _unter(pfad, wurzel):
+    """True, wenn pfad gleich wurzel ist oder darin liegt."""
+    return pfad == wurzel or pfad.startswith(wurzel + "/")
+
+
+def _git(ordner, *args):
+    try:
+        r = subprocess.run(["git", *args], cwd=ordner, capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return 99, ""
+    return r.returncode, r.stdout.decode("utf-8", "replace")
+
+
+def _bestehender_ordner(pfad):
+    while pfad and not os.path.isdir(pfad):
+        oben = os.path.dirname(pfad)
+        if oben == pfad:
+            return None
+        pfad = oben
+    return pfad or None
+
+
+def _katastrophe(pfad):
+    p = _schluessel(pfad)
+    heim = _schluessel(os.path.expanduser("~"))
+    projekt = os.environ.get("CLAUDE_PROJECT_DIR")
+    if p == "" or re.fullmatch(r"[a-z]:", p):
+        return "das ganze Laufwerk"
+    if _unter(heim, p):
+        return "den Benutzerordner"
+    if os.path.basename(p) == ".git":
+        return "die gesamte Versionsgeschichte (.git)"
+    if projekt and _unter(_schluessel(projekt), p):
+        return "den ganzen Projektordner"
+    return None
+
+
+def bewerte_ziel(ziel, teil):
+    """Gibt (urteil, grund) zurück, wenn das Löschen von ziel Arbeit kosten kann, sonst None."""
+    heim = os.path.expanduser("~")
+    text = norm(setze_ein(ziel, {"HOME": heim, "PWD": teil.cwd, **teil.variablen}))
+    unklar = "ask", f"das Ziel {ziel} lässt sich nicht auflösen"
+    if text.startswith("$(mktemp"):
+        return None  # frisch angelegter Temp-Ordner
+    if re.search(r"[$`%]", text) or "$" in teil.cwd:
+        return unklar
+    if os.name == "nt" and re.match(r"^/(tmp|var/tmp)(/|$)", text):
+        return None  # Git Bash bildet /tmp auf den Temp-Ordner ab
+    stuecke = (text.rstrip("/") or "/").split("/")
+    while stuecke and PLATZHALTER.search(stuecke[-1]):
+        stuecke.pop()  # dist/* meint den Inhalt von dist, * den Inhalt des Arbeitsordners
+    if any(PLATZHALTER.search(s) for s in stuecke):
+        return unklar
+    kern = "/".join(stuecke) or ("/" if text.startswith("/") else ".")
+    pfad = os.path.normpath(os.path.join(teil.cwd, os.path.expanduser(kern)))
+
+    was = _katastrophe(pfad)
+    if was:
+        return "deny", f"{ziel} löscht {was}"
+    if any(_unter(_schluessel(pfad), w) for w in TEMP_WURZELN):
+        return None
+    vorhanden = os.path.lexists(pfad)
+    if not vorhanden and FEHLENDES_IST_HARMLOS:
+        return None
+    if os.path.isdir(os.path.join(pfad, ".git")):
+        return "deny", f"{ziel} enthält ein Git-Repository samt Versionsgeschichte"
+    ordner = _bestehender_ordner(pfad if os.path.isdir(pfad) else os.path.dirname(pfad))
+    code, wurzel = _git(ordner, "rev-parse", "--show-toplevel") if ordner else (99, "")
+    if code != 0 and not vorhanden:
+        return "ask", f"{ziel} existiert nicht mehr und lässt sich nicht einschätzen"
+    if code != 0:
+        return "ask", f"{ziel} liegt in keinem Git-Repository und lässt sich nicht wiederherstellen"
+    if _git(ordner, "check-ignore", "-q", "--", pfad)[0] == 0:
+        if DATEN.search(os.path.relpath(pfad, wurzel.strip()).replace("\\", "/")):
+            return "ask", f"{ziel} ist von Git ignoriert, sieht aber nach lokalen Daten oder Geheimnissen aus"
+        return None  # Build-Ergebnisse und Abhängigkeiten lassen sich neu erzeugen
+    if not vorhanden:
+        return "ask", f"{ziel} existiert nicht mehr und lässt sich nicht einschätzen"
+    code, aenderungen = _git(ordner, "status", "--porcelain", "--", pfad)
+    if code == 0 and not aenderungen.strip():
+        return None  # alles darin ist committet und per git wiederherstellbar
+    return "deny", f"{ziel} enthält Änderungen oder neue Dateien, die noch nicht committet sind"
+
+
+def _schwerstes(urteile):
+    urteile = [u for u in urteile if u]
+    return min(urteile, key=lambda u: u[0] != "deny") if urteile else None
+
+
+def _woerter_ohne_umleitung(args):
+    """Entfernt Umleitungen wie 2>/dev/null und > datei samt ihrem Ziel."""
+    rest, ueberspringen = [], False
+    for a in args:
+        if ueberspringen:
+            ueberspringen = False
+        elif umleitung(a):
+            ueberspringen = bool(re.fullmatch(r"\d*[<>]+", a))
+        else:
+            rest.append(a)
+    return rest
+
+
+def _rekursiv(args):
     for a in args:
         if a == "--recursive":
             return True
         if a.startswith("-") and not a.startswith("--"):
-            flags = a[1:]
+            flags = a[1:].split(":")[0]
             if set(flags) <= RM_KURZ:
                 if "r" in flags.lower():
                     return True
-            elif "recurse".startswith(flags.lower()):  # PowerShell: rm -Recurse, -rec
+            elif flags and "recurse".startswith(flags.lower()):  # PowerShell: -Recurse, -rec, -r
                 return True
-    return False
+    return any(a.lower() == "/s" for a in args)
 
 
-def _find(args):
-    if "-delete" in args:
-        return True
-    return any(
+def _ziele(args):
+    """Die Pfade, die rm, Remove-Item, rmdir oder rimraf löschen sollen."""
+    ziele, nur_pfade, i = [], False, 0
+    while i < len(args):
+        a, klein = args[i], args[i].lower()
+        if nur_pfade:
+            ziele.append(a)
+        elif a == "--":
+            nur_pfade = True
+        elif klein in ("-path", "-literalpath", "-lp") and i + 1 < len(args):
+            ziele.append(args[i + 1])
+            i += 1
+        elif klein in PS_MIT_WERT:
+            i += 1
+        elif not a.startswith("-") and not re.fullmatch(r"/[a-zA-Z]", a):
+            ziele.append(a)
+        i += 1
+    return [z for ziel in ziele for z in ziel.split(",") if z]  # PowerShell: a, b
+
+
+def _loeschen(teil, args, name):
+    ziele = _ziele(_woerter_ohne_umleitung(args))
+    if not ziele:
+        return "ask", f"{name} löscht rekursiv, das Ziel kommt aus einer Pipeline und lässt sich nicht prüfen"
+    befund = _schwerstes(bewerte_ziel(z, teil) for z in ziele)
+    return (befund[0], f"{name} löscht ganze Ordner: {befund[1]}") if befund else None
+
+
+def _find(teil, args):
+    loescht = "-delete" in args or any(
         a in ("-exec", "-execdir", "-ok") and i + 1 < len(args) and basis(args[i + 1]) == "rm"
         for i, a in enumerate(args)
     )
+    if not loescht:
+        return None
+    start = []
+    for a in args:
+        if a.startswith(("-", "(", "!")):
+            break
+        start.append(a)
+    befund = _schwerstes(bewerte_ziel(z, teil) for z in start or ["."])
+    if not befund:
+        return None
+    namen = [args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-name", "-iname")]
+    ordner = _bestehender_ordner(teil.cwd)
+    if namen and ordner and all(_git(ordner, "check-ignore", "-q", "--", n.replace("*", "x"))[0] == 0 for n in namen):
+        return None  # sucht nur nach Dateien, die Git ohnehin ignoriert, z. B. *.pyc
+    return ("deny" if befund[0] == "deny" and not namen else "ask"), f"find löscht Dateien in Massen: {befund[1]}"
 
 
-def _git(w):
-    sub, rest, _ = git_unterbefehl(w, "")
-    kurz = kurzflags(rest)
+def _zweig_enthalten(cwd, zweig):
+    """True, wenn ein Hauptzweig schon alles enthält, auch nach Rebase- oder Squash-Merge."""
+    for ziel in HAUPTZWEIGE:
+        code, baum = _git(cwd, "merge-tree", "--write-tree", ziel, zweig)
+        if code == 0 and baum.split() and baum.split()[0] == _git(cwd, "rev-parse", f"{ziel}^{{tree}}")[1].strip():
+            return True
+    return False
+
+
+def _git_art(sub, rest, kurz):
+    """Welche verlustträchtige Form eines git-Befehls vorliegt, sonst None."""
+    erzwungen = "f" in kurz or "--force" in rest
     if sub == "reset" and "--hard" in rest:
-        return "git reset --hard verwirft alle Änderungen"
-    if sub == "clean" and ("f" in kurz or "--force" in rest) and "n" not in kurz and "--dry-run" not in rest:
-        return "git clean -f löscht alle nicht versionierten Dateien"
-    if sub == "push" and ("f" in kurz or "--force" in rest or any(a.startswith("+") for a in rest)):
-        return "git push --force überschreibt fremde Arbeit auf dem Server"
-    if sub == "branch" and (
-        "D" in kurz or (("d" in kurz or "--delete" in rest) and ("f" in kurz or "--force" in rest))
-    ):
-        return "git branch -D löscht einen Zweig samt nicht gemergter Arbeit"
+        return "reset"
     if sub in ("checkout", "restore") and "." in rest and "--staged" not in rest:
-        return f"git {sub} . verwirft alle Änderungen im Arbeitsordner"
+        return "verwerfen"
+    if sub == "clean" and erzwungen and "n" not in kurz and "--dry-run" not in rest:
+        return "clean"
+    if sub == "push" and (erzwungen or any(a.startswith("+") for a in rest)):
+        return "push"
+    if sub == "branch" and ("D" in kurz or (("d" in kurz or "--delete" in rest) and erzwungen)):
+        return "branch"
     if sub == "stash" and rest[:1] == ["clear"]:
-        return "git stash clear löscht alle gesicherten Änderungen"
+        return "stash"
+    return None
+
+
+def _git_befehl(teil):
+    sub, rest, cwd = git_unterbefehl(teil.woerter, teil.cwd)
+    kurz = kurzflags(rest)
+    art = _git_art(sub, rest, kurz)
+    cwd = norm(cwd)
+    if not art:
+        return None
+    if not os.path.isdir(cwd):
+        if FEHLENDES_IST_HARMLOS:
+            return None  # im fehlenden Ordner scheitert git von selbst
+        return "ask", f"git {sub}: der Ordner existiert nicht mehr und lässt sich nicht einschätzen"
+    if art == "reset" and _git(cwd, "diff", "--quiet", "HEAD")[0] == 1:
+        return "git reset --hard verwirft Änderungen, die noch nicht committet sind"
+    if art == "verwerfen" and _git(cwd, "diff", "--quiet", "HEAD", "--", ".")[0] == 1:
+        return f"git {sub} . verwirft Änderungen, die noch nicht committet sind"
+    if art == "clean" and "x" in kurz:
+        return "ask", "git clean -x löscht auch ignorierte Dateien wie .env"
+    if art == "clean" and "X" not in kurz and _git(cwd, "ls-files", "--others", "--exclude-standard")[1].strip():
+        return "git clean -f löscht neue Dateien, die noch nicht committet sind"
+    if art == "push":
+        refs = [a for a in rest if not a.startswith("-")][1:]
+        aktuell = _git(cwd, "rev-parse", "--abbrev-ref", "HEAD")[1].strip()
+        haupt = any(re.search(r"(^|[:/+])(main|master)$", r) for r in refs)
+        if haupt or (not refs and aktuell in ("main", "master", "")):
+            return "git push --force auf den Hauptzweig überschreibt fremde Arbeit auf dem Server"
+        return "ask", "git push --force überschreibt den Stand auf dem Server"
+    if art == "branch":
+        for zweig in [a for a in rest if not a.startswith("-")]:
+            if _git(cwd, "rev-parse", "--verify", "-q", f"refs/heads/{zweig}")[0] != 0:
+                if FEHLENDES_IST_HARMLOS:
+                    continue  # den Zweig gibt es nicht, git meldet das selbst
+                return "ask", f"git branch -D {zweig}: der Zweig existiert nicht mehr und lässt sich nicht einschätzen"
+            if not _zweig_enthalten(cwd, zweig):
+                return "ask", f"git branch -D {zweig}: der Zweig hat Inhalte, die in keinem Hauptzweig stecken"
+    if art == "stash":
+        return "ask", "git stash clear löscht alle gesicherten Änderungen"
     return None
 
 
 def pruefe_teil(teil):
     w = teil.woerter
     if w is None:
-        return "Befehl ist nicht eindeutig lesbar (" + (teil.herkunft or "offene Anführungszeichen") + ")"
+        if not teil.herkunft and not HEIKLE_WOERTER.search(teil.roh):
+            return None  # unlesbar, aber kein Programm darin, das löschen oder anderen Code starten könnte
+        return "ask", "Befehl ist nicht eindeutig lesbar (" + (teil.herkunft or "offene Anführungszeichen") + ")"
     if not w:
         return None
     p, args = teil.prog, w[1:]
-    lower = [a.lower() for a in args]
-    if p == "rm" and _rm(args):
-        return "rm -r löscht ganze Ordner"
-    if p in PS_LOESCHEN and (
-        any(a.startswith("-r") and "recurse".startswith(a[1:].split(":")[0]) for a in lower) or "/s" in lower
-    ):
-        return f"{w[0]} löscht ganze Ordner"
-    if basis(ohne_runner(w)[0] if ohne_runner(w) else "") == "rimraf":
-        return "rimraf löscht ganze Ordner"
-    if p == "find" and _find(args):
-        return "find löscht Dateien in Massen"
+    if (p == "rm" or p in PS_LOESCHEN) and _rekursiv(args):
+        return _loeschen(teil, args, w[0])
+    ohne = ohne_runner(w)
+    if ohne and basis(ohne[0]) == "rimraf":
+        return _loeschen(teil, ohne[1:], "rimraf")
+    if p == "find":
+        return _find(teil, args)
     if p == "git":
-        return _git(w)
+        return _git_befehl(teil)
     if p.startswith("mkfs") or p in ("wipefs", "shred", "format-volume", "clear-disk"):
         return f"{p} zerstört Daten auf einem Laufwerk"
     if p == "dd" and any(a.startswith("of=/dev/") for a in args):
@@ -98,9 +346,19 @@ def pruefe_teil(teil):
 
 
 def pruefe_code(code):
-    for muster, grund in CODE:
-        if muster.search(code.text):
-            return f"{grund} ({code.herkunft})"
+    """Löschen aus eingebettetem Code: das Ziel ist nicht prüfbar, deshalb entscheidet ein Mensch.
+
+    Skripte, die Dateien bearbeiten, tragen Löschbefehle oft nur als Text in sich. Deshalb zählen Aufrufe nur
+    außerhalb von Zeichenketten, und Shell-Befehle in Zeichenketten nur, wenn der Code überhaupt Befehle startet.
+    """
+    kern = ohne_zeichenketten(code.text)
+    for regel, grund in CODE.get(code.sprache) or [m for liste in CODE.values() for m in liste]:
+        if regel.search(kern):
+            return "ask", f"{grund} ({code.herkunft})"
+    if STARTET_BEFEHLE.search(kern):
+        for regel, grund in CODE_ALLE:
+            if regel.search(code.text):
+                return "ask", f"{grund} ({code.herkunft})"
     return None
 
 
