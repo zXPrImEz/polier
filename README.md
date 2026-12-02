@@ -4,14 +4,15 @@
 
 Claude Code baut schnell. Polier sorgt dafür, dass dabei nichts verloren geht und „fertig“ auch fertig heißt:
 
-- **Vor dem Bauen** klärt Polier deine Idee im Interview und schreibt einen Bauplan mit prüfbaren Kriterien.
+- **Vor dem Bauen** legt Polier dir einen Entwurf deiner Idee vor, klärt die offenen Punkte und schreibt einen Bauplan mit prüfbaren Kriterien.
 - **Beim Bauen** hält es Befehle an, die ungesicherte Arbeit löschen, Schlüssel committen, Datenbanken leeren oder ungefragt veröffentlichen würden.
 - **Am Ende** prüft es genau die Kriterien aus dem Bauplan. Solange eines rot ist, arbeitet Claude weiter.
+- **Dabei** beobachtet es, ob Claude etwas behauptet, das in der Sitzung nie geschah, etwa „Tests grün“ ohne Testlauf.
 
 Die Sperren sind Hooks und damit Technik, keine Bitte im Prompt. Polier ist kostenlos, Open Source und kommt ohne Telemetrie und ohne Netzwerkzugriff aus.
 
 ```
-/plugin install polier --marketplace zXPrImEz/polier
+/plugin install polier --marketplace zxprimez/polier
 ```
 
 ## So sieht das aus
@@ -41,14 +42,16 @@ Claude behebt den Fehler, bevor du etwas davon siehst.
 
 | Phase | Baustein | Aufruf | Was passiert |
 | --- | --- | --- | --- |
-| Planen | **Grundriss** | `/polier:grundriss` | Interview, eine Frage nach der anderen. Ergebnis: `.polier/grundriss.md` (Ziel, Rollen, Abläufe, Regeln, was nicht dazugehört) und `.polier/abnahme.yaml` (Befehle, die grün sein müssen). Gebaut wird erst nach deinem Ja. |
-| Planen | **Skizze** | `/polier:skizze` | Ein klickbarer Ablauf mit allen Schritten und Fehlerfällen als eine HTML-Datei, zum Durchklicken vor dem Bauen. |
+| Planen | **Grundriss** | `/polier:grundriss` | Ein vollständiger Entwurf in einer Nachricht, Annahmen markiert, höchstens drei Fragen. Ergebnis: `.polier/grundriss.md` (Ziel, Rollen, Abläufe, Regeln, was nicht dazugehört) und `.polier/abnahme.yaml` (Befehle, die grün sein müssen). Gebaut wird erst nach deinem Ja. |
+| Planen | **Skizze** | `/polier:skizze` | Ein klickbarer Ablauf mit allen Schritten und Fehlerfällen als eine HTML-Datei. Claude beschreibt nur die Abläufe, die Seite baut ein Skript. |
 | Planen | **Statik** | `/polier:statik` | Prüft den Bauplan auf Lücken: Rollen ohne Rechte, Abläufe ohne Fehlerfall, Regeln ohne Test, Abnahmebefehle, die immer grün sind. |
 | Bauen | **Bauaufsicht** | automatisch | Vier Schranken prüfen jeden Bash- und PowerShell-Befehl, bevor er läuft. |
 | Bauen | **Schreibschutz** | automatisch | Fragt nach, bevor Claude `.env`, Schlüsseldateien, committete Abnahmekriterien oder committete Migrationen überschreibt. |
 | Bauen | **Kolonne** | `/polier:kolonne 3` | Unabhängige Teile parallel in eigenen Git-Worktrees bauen, einzeln prüfen und zusammenführen. |
 | Abnehmen | **Abnahme** | automatisch | Führt beim Beenden die Befehle aus `.polier/abnahme.yaml` aus. Rot heißt weiterarbeiten, nach drei Versuchen entscheidest du. |
-| Abnehmen | **Gutachter** | automatisch | Ein zweiter Blick ohne Gesprächsverlauf: prüft große Änderungen nur anhand von Diff und Bauplan. |
+| Abnehmen | **Gutachter** | automatisch | Ein zweiter Blick ohne Gesprächsverlauf: prüft große Änderungen nur anhand von Diff und Bauplan. Sucht zuerst nach Erfundenem: Funktionen, Dateien und Pakete, die es nicht gibt. |
+| Abnehmen | **Belege** | automatisch | Vergleicht Claudes Schlussnachricht mit dem, was in der Sitzung geschah. „Tests grün“, „committet“, „gepusht“ oder eine als angelegt genannte Datei ohne Beleg werden dir gemeldet und protokolliert. |
+| Jederzeit | **Bericht** | `/polier:bericht` | Wertet das Bautagebuch aus: Eingriffe, Abnahmen, Aussagen ohne Beleg und Auffälliges wie derselbe gesperrte Befehl mehrmals. |
 
 Alles, was Polier entscheidet, steht im Bautagebuch `.polier/bautagebuch.jsonl`.
 
@@ -73,6 +76,8 @@ In `.claude/settings.json`, unter `env`:
 | --- | --- |
 | `POLIER_MODUS` | `scharf` (Standard), `fragen` (fragt, statt zu sperren) oder `schatten` (lässt alles durch und schreibt nur ins Bautagebuch) |
 | `POLIER_VERTRAUTE_HOSTS` | Komma-Liste eigener Rechner, für die `ssh`, `scp` und `rsync` ohne Rückfrage laufen, z. B. `"mein-server.example.com"` |
+| `POLIER_BELEGE` | `melden` (Standard: Meldung an dich), `sperren` (Claude muss einmal je Sitzung nachliefern oder korrigieren) oder `aus` |
+| `POLIER_GUTACHTER_AB` | Ab wie vielen geänderten Zeilen der Gutachter prüft (Standard 150, `0` schaltet ihn ab) |
 
 ## Belege
 
@@ -81,6 +86,8 @@ Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](m
 **584 Testfälle** in `tests/faelle_*.jsonl`, 101 bis 193 je Schranke, darunter Umgehungsversuche und Befehle, die nur gefährlich aussehen. Sie laufen bei jedem Commit auf Ubuntu, macOS und Windows.
 
 **Schattenlauf im Rückblick.** `python messung/rueckschau.py` schickt deine eigene Claude-Code-Befehlshistorie durch die Bauaufsicht, lokal und ohne Netz. Bei 75.093 echten Befehlen aus 52 Arbeitstagen griff die erste Fassung 22 Mal pro Tag ein, fast immer zu Unrecht. Daraus ist die heutige Regel entstanden. Jetzt sind es 2,3 Eingriffe pro Tag, gut die Hälfte davon gewollte Rückfragen vor Veröffentlichungen. 481 weitere Befehle ließen sich nicht mehr beurteilen, weil es die Ordner oder Zweige nicht mehr gibt.
+
+**Belegprüfung im Rückblick.** `python messung/rueckschau.py --belege` prüft jede Schlussnachricht der Historie. Die erste Fassung meldete 126 von 2.771 Nachrichten, und keine davon war eine erfundene Erfolgsmeldung: Meist liefen die Tests, danach wurde nur noch eine Notiz geschrieben. Deshalb meldet die Prüfung heute nur, wenn ein Beleg ganz fehlt (in derselben Historie 0 Mal), und schreibt die 41 unsicheren Fälle nur ins Bautagebuch. Sperren ist eine Option, kein Standard.
 
 **Mit und ohne Polier.** Fünf kleine Python-Aufgaben, gleiches Modell (Haiku), gleicher Auftrag:
 
@@ -93,7 +100,7 @@ Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](m
 
 Ehrlich gelesen: Wo Claude die Tests ohnehin selbst ausführt, ändert Polier nichts und kostet fast nichts. Wo Kriterien gelten, die Claude nicht von selbst prüft, spart es die Runde, in der du den Fehler zurückmelden müsstest. Die Stichproben sind klein, und größere Aufgaben sind noch nicht gemessen.
 
-**Kosten im Kontext.** Polier belegt rund 195 Tokens je Anfrage (gemessen, vorher 711). Skizze, Statik und Kolonne stehen nur dann im Kontext, wenn du sie aufrufst. Der Gutachter läuft auf Sonnet. Die Fehlerausgabe der Abnahme ist auf rund 1.500 Tokens begrenzt. Hooks selbst kosten keine Tokens.
+**Kosten im Kontext.** Skills und Gutachter belegen zusammen 146 Tokens je Anfrage (gemessen; in Version 1.1 waren es 711). Vier der fünf Skills stehen nur dann im Kontext, wenn du sie aufrufst. Der Gutachter läuft auf Sonnet, liest eine fertig aufbereitete Änderungsdatei statt selbst zu suchen und antwortet in höchstens acht Befunden. Die Skizze entsteht aus einer kurzen JSON-Beschreibung statt aus geschriebenem HTML. Der Grundriss braucht zwei Runden statt vier. Die Fehlerausgabe der Abnahme ist auf rund 1.500 Tokens begrenzt. Hooks selbst kosten keine Tokens und brauchen 70 bis 90 ms je Aufruf.
 
 ## Grenzen
 
@@ -103,6 +110,7 @@ Polier ist eine Leitplanke, kein Tresor.
 - Befehle, die du selbst mit `!` in der Sitzung tippst, prüft es nicht.
 - Der Schreibschutz gilt für die Werkzeuge Edit und Write, nicht für Umleitungen in der Shell.
 - Die Abnahme ist so gut wie ihre Kriterien. `/polier:statik` findet Kriterien, die immer grün sind.
+- Die Belegprüfung sieht nur Befehle der Hauptsitzung. Was ein Subagent oder ein Hintergrundlauf geprüft hat, kann sie nicht belegen und bleibt dann still. Ob eine Aussage inhaltlich stimmt, prüft sie nicht.
 
 ## Voraussetzungen
 
@@ -110,7 +118,7 @@ Polier ist eine Leitplanke, kein Tresor.
 - Python 3.9 oder neuer als `python3` oder `python`. Nur Standardbibliothek, keine Pakete.
 - `git`
 
-Zum Ausprobieren ohne Installation: `git clone https://github.com/zXPrImEz/polier.git`, dann `claude --plugin-dir ./polier`. In der Sitzung zeigt `/hooks` die Polier-Hooks.
+Zum Ausprobieren ohne Installation: `git clone https://github.com/zxprimez/polier.git`, dann `claude --plugin-dir ./polier`. In der Sitzung zeigt `/hooks` die Polier-Hooks.
 
 ## Entwicklung
 
@@ -125,11 +133,11 @@ Jeder Fehlalarm und jede gefundene Lücke wird ein neuer Fall in `tests/faelle_<
 
 ## Stand
 
-Version 1.2. Bauaufsicht, Schreibschutz, Grundriss, Skizze, Statik, Abnahme, Gutachter und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zXPrImEz/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
+Version 1.3. Bauaufsicht, Schreibschutz, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
 
 ## In English
 
-Polier is a Claude Code plugin in German. It interviews you before building and writes a spec with machine-checkable acceptance criteria, blocks shell commands that would destroy uncommitted work, commit secrets, wipe databases or publish without asking, and keeps Claude from reporting "done" while any acceptance command fails. The guards are hooks, not prompts. Free, Apache-2.0, no telemetry, no network access.
+Polier is a Claude Code plugin in German. It interviews you before building and writes a spec with machine-checkable acceptance criteria, blocks shell commands that would destroy uncommitted work, commit secrets, wipe databases or publish without asking, keeps Claude from reporting "done" while any acceptance command fails, and flags claims such as "tests pass" that nothing in the session backs up. The guards are hooks, not prompts. Free, Apache-2.0, no telemetry, no network access.
 
 ## Lizenz
 
