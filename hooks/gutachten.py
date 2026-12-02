@@ -77,9 +77,9 @@ def undeklarierte_importe(diff, projekt):
     return sorted(set(funde))
 
 
-def schreibe_auftrag(projekt, ausgenommen=()):
-    """Schreibt .polier/aenderung.diff und gibt den Pfad relativ zum Projekt zurück."""
-    diff = _git(projekt, "diff", "HEAD", "--no-color", "--no-ext-diff", "--", ".", *ausgenommen)
+def schreibe_auftrag(projekt, ausgenommen=(), basis="HEAD"):
+    """Schreibt .polier/aenderung.diff (alles seit basis) und gibt den Pfad relativ zum Projekt zurück."""
+    diff = _git(projekt, "diff", basis, "--no-color", "--no-ext-diff", "--", ".", *ausgenommen)
     neue = [
         n
         for n in _git(projekt, "ls-files", "--others", "--exclude-standard", "-z", "--", ".", *ausgenommen).split("\0")

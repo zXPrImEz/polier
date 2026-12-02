@@ -24,6 +24,7 @@ PAUSE_MAX_SEKUNDEN = 2 * 3600  # eine vergessene Markierung schaltet die Abnahme
 AUSGABE_ZEILEN = 25
 MAX_ZEICHEN = 6000  # Obergrenze für die Fehlerausgabe an Claude, rund 1.500 Tokens
 KURZ_ZEILEN = 8
+LEERER_BAUM = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # git: der Baum ohne Dateien
 # Polier schreibt diese Dateien selbst; sie dürfen den Arbeitsstand nicht verändern
 OHNE_PROTOKOLL = (
     ".",
@@ -97,8 +98,38 @@ def fingerabdruck(projekt):
     return h.hexdigest()
 
 
-def geaenderte_zeilen(projekt):
-    zahlen = (_git(projekt, "diff", "HEAD", "--numstat") or b"").decode("utf-8", "replace")
+def sitzungsbasis(projekt, protokoll):
+    """Der letzte Commit vor Beginn der Sitzung, sonst HEAD.
+
+    Wer nach jedem Schritt committet, hat beim Beenden keine offenen Änderungen mehr. Gemessen an HEAD sähe der
+    Gutachter dann nie etwas. Der Sitzungsbeginn steht als Zeitstempel am Anfang des Protokolls.
+    """
+    try:
+        with open(protokoll, "rb") as f:
+            kopf = f.read(200_000)
+    except (OSError, TypeError):
+        return "HEAD"
+    treffer = re.search(rb'"timestamp"\s*:\s*"([0-9T:.Z+-]+)"', kopf)
+    if not treffer:
+        return "HEAD"
+    from datetime import datetime
+
+    try:
+        beginn = datetime.fromisoformat(treffer.group(1).decode().replace("Z", "+00:00")).timestamp()
+        wurzeln = [int(w) for w in (_git(projekt, "log", "--max-parents=0", "--format=%ct", "HEAD") or b"").split()]
+        stempel = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(beginn))
+    except (ValueError, OverflowError, OSError):
+        return "HEAD"
+    if not wurzeln:
+        return "HEAD"
+    if min(wurzeln) > beginn:
+        return LEERER_BAUM  # das Repo entstand erst in dieser Sitzung: alles darin ist neu
+    davor = (_git(projekt, "rev-list", "-1", f"--before={stempel}", "HEAD") or b"").decode().strip()
+    return davor or "HEAD"  # im Zweifel der enge Vergleich: lieber kein Gutachten als eins über das ganze Repo
+
+
+def geaenderte_zeilen(projekt, basis="HEAD"):
+    zahlen = (_git(projekt, "diff", basis, "--numstat", "--", *OHNE_PROTOKOLL) or b"").decode("utf-8", "replace")
     summe = sum(int(t) for zeile in zahlen.splitlines() for t in zeile.split("\t")[:2] if t.isdigit())
     neue = _git(projekt, "ls-files", "--others", "--exclude-standard", "-z", "--", *OHNE_PROTOKOLL) or b""
     for name in [n for n in neue.split(b"\0") if n][:200]:
@@ -245,12 +276,13 @@ def entscheide(daten, projekt):
     stand.setdefault("rot", {})[sitzung] = 0
     gutachten = stand.setdefault("gutachten", [])
     schwelle = gutachter_ab()
-    if fp and schwelle and sitzung not in gutachten and geaenderte_zeilen(projekt) >= schwelle:
+    basis = sitzungsbasis(projekt, daten.get("transcript_path")) if fp and schwelle else "HEAD"
+    if fp and schwelle and sitzung not in gutachten and geaenderte_zeilen(projekt, basis) >= schwelle:
         import gutachten as auftrag
 
         gutachten.append(sitzung)
         speichere_stand(stand_pfad, stand)
-        datei = auftrag.schreibe_auftrag(projekt, OHNE_PROTOKOLL[1:])
+        datei = auftrag.schreibe_auftrag(projekt, OHNE_PROTOKOLL[1:], basis)
         return {
             "decision": "block",
             "reason": "Polier-Abnahme grün. Die Änderung ist groß, deshalb vor der Fertigmeldung einmal den "

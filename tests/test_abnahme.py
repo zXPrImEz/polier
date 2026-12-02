@@ -67,9 +67,14 @@ class StopHook(unittest.TestCase):
     def abnahme(self, text):
         (self.projekt / ".polier" / "abnahme.yaml").write_text(text, encoding="utf-8")
 
-    def stop(self, sitzung="s1"):
+    def stop(self, sitzung="s1", beginn=None):
         umgebung = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.projekt)}
         eingabe = {"session_id": sitzung, "hook_event_name": "Stop", "stop_hook_active": False}
+        if beginn:  # ein Sitzungsprotokoll, dessen erste Zeile den Beginn der Sitzung trägt
+            protokoll = Path(self._ordner.name + "-sitzung.jsonl")
+            self.addCleanup(protokoll.unlink, missing_ok=True)
+            protokoll.write_text(json.dumps({"type": "user", "timestamp": beginn}) + "\n", encoding="utf-8")
+            eingabe["transcript_path"] = str(protokoll)
         ergebnis = subprocess.run(
             [sys.executable, str(HOOK)],
             input=json.dumps(eingabe).encode("utf-8"),
@@ -151,6 +156,24 @@ class StopHook(unittest.TestCase):
                 os.utime(markierung, (alt, alt))
                 self.assertEqual(self.stop(sitzung=name)["decision"], "block")  # gilt nicht ewig
                 markierung.unlink()
+
+    def test_gutachter_zaehlt_auch_was_in_der_sitzung_schon_committet_wurde(self):
+        self.git_init()
+        self.abnahme(GRUEN)
+        self.commit()
+        (self.projekt / "gross.py").write_text("x = 1\n" * 200, encoding="utf-8")
+        self.commit()  # wie Claude, das nach jedem Schritt committet: beim Beenden ist nichts mehr offen
+        self.assertIn(
+            "grün",
+            self.stop(sitzung="spaet", beginn=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3600)))[
+                "systemMessage"
+            ],
+        )
+        (self.projekt / "klein.py").write_text("y = 1\n", encoding="utf-8")  # neuer Stand, sonst prüft niemand neu
+        antwort = self.stop(sitzung="frueh", beginn="2000-01-01T00:00:00Z")
+        self.assertEqual(antwort["decision"], "block")
+        self.assertIn("gutachter", antwort["reason"])
+        self.assertIn("+++ b/gross.py", (self.projekt / ".polier" / "aenderung.diff").read_text(encoding="utf-8"))
 
     def test_bautagebuch_protokolliert(self):
         self.abnahme(ROT)
