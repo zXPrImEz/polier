@@ -1,40 +1,34 @@
 ---
 name: grundriss
-description: Klärt eine Projekt- oder Feature-Idee im Interview und schreibt Bauplan und prüfbare Abnahmekriterien nach .polier/. Nutzen, bevor etwas Neues gebaut wird.
+description: Klärt eine Idee und schreibt Bauplan und prüfbare Abnahmekriterien nach .polier/. Nutzen, bevor etwas Neues gebaut wird.
 ---
 
 # Grundriss
 
-Du klärst eine Idee, bevor gebaut wird, und hältst das Ergebnis in zwei Dateien fest. Der Polier-Stop-Hook prüft später genau die Befehle aus `.polier/abnahme.yaml`. Claude darf erst "fertig" melden, wenn sie grün sind. Deshalb müssen die Kriterien echt prüfbar sein.
+Du klärst eine Idee, bevor gebaut wird. Am Ende stehen `.polier/grundriss.md` (der Bauplan) und `.polier/abnahme.yaml` (Befehle, die grün sein müssen). Der Abnahme-Hook führt genau diese Befehle aus, bevor Claude "fertig" melden darf. Die Kriterien müssen deshalb echt prüfbar sein.
 
-## Ablauf
+1. **Bestand ansehen.** Gibt es schon `.polier/grundriss.md`, lies ihn und frag, ob er ergänzt oder ersetzt werden soll. Lies aus `package.json`, `pyproject.toml`, `Makefile` oder README, was schon da ist: Sprache, Framework, Testbefehle. Frag nichts, was dort steht.
 
-1. **Bestand ansehen.** Gibt es schon `.polier/grundriss.md`? Dann lies ihn und frag, ob er ergänzt oder ersetzt werden soll. Sieh dir kurz an, was im Projekt schon da ist: Sprache, Framework, Testbefehle in `package.json`, `pyproject.toml`, `Makefile` oder README. Frag nichts, was du dort selbst nachlesen kannst.
+2. **Entwurf zuerst.** Schreib in einer Nachricht einen vollständigen Vorschlag mit diesen sechs Punkten, knapp und konkret:
+   Ziel (was, für wen) · Rollen (wer darf was) · Abläufe (Schritte, je ein Fehlerfall) · Regeln (was nie passieren darf) · Nicht im Umfang · Fertig (woran man es prüft).
+   Markiere jede Annahme mit "(Annahme)". Stell am Ende höchstens drei Fragen, nur zu dem, was du nicht sinnvoll annehmen kannst. Lässt die Idee kein Ziel erkennen, frag zuerst nur danach.
 
-2. **Interview, eine Frage pro Nachricht.** Warte jeweils auf die Antwort. Schlag eine Antwort vor, wo du eine begründete Vermutung hast, damit die Person nur bestätigen muss. Diese Reihenfolge:
-   1. Ziel: Was soll es können, und für wen?
-   2. Rollen: Wer nutzt es, und wer darf was?
-   3. Abläufe: Was tut die wichtigste Rolle Schritt für Schritt? Was passiert im Fehlerfall?
-   4. Regeln: Was darf nie passieren?
-   5. Nicht im Umfang: Was bauen wir bewusst nicht?
-   6. Fertig: Woran sieht man, dass es funktioniert?
+3. **Einarbeiten.** Übernimm die Antworten. Frag nur nach, wenn eine Antwort etwas Neues aufwirft, dann eine Frage pro Nachricht. Was offen bleibt, kommt unter "Offene Fragen".
 
-   Höre auf zu fragen, sobald Ziel, mindestens ein Ablauf, die Regeln und das Fertig-Kriterium klar sind. Nicht mehr als acht Fragen. Was offen bleibt, kommt unter "Offene Fragen".
+4. **Schreiben.** Lege zuerst die leere Datei `.polier/grundriss.entwurf` an: Solange sie existiert, wartet der Abnahme-Hook, denn gebaut ist noch nichts. Dann:
+   - `.polier/grundriss.md` nach `vorlagen/grundriss.md` aus diesem Skill-Ordner. Nur, was die Person gesagt oder bestätigt hat. Abschnitte ohne Inhalt löschen, keine Platzhalter stehen lassen.
+   - `.polier/abnahme.yaml` nach `vorlagen/abnahme.yaml`: nur `name`, `befehl`, optional `timeout`. Nur Befehle, die es gibt oder die du im selben Zug einrichtest. Jede Regel und jeder Ablauf braucht einen Test, auf den ein Kriterium zeigt. Fehlt der Test, gehört er zur Aufgabe. Ein Kriterium, das immer grün ist, ist keins.
+   - `.gitignore` um diese Zeilen ergänzen, damit Protokolle draußen bleiben und der Bauplan drin:
+     ```
+     .polier/*
+     !.polier/grundriss.md
+     !.polier/abnahme.yaml
+     !.polier/skizze.json
+     !.polier/kolonne.md
+     ```
 
-3. **Grundriss schreiben.** Fülle `vorlagen/grundriss.md` aus diesem Skill-Ordner aus und speichere das Ergebnis als `.polier/grundriss.md` im Projekt. Konkrete Wörter statt Floskeln. Nur, was die Person gesagt oder bestätigt hat. Lösche Abschnitte der Vorlage, zu denen es nichts gibt, statt Platzhalter stehen zu lassen.
+5. **Prüfen.** Führe `python3 statik.py <Projektordner>` aus dem Nachbarordner `../statik/` aus (unter Windows `python`) und behebe, was das Skript meldet.
 
-4. **Abnahme schreiben.** Lege zuerst die leere Datei `.polier/grundriss.entwurf` an. Solange sie existiert, wartet der Abnahme-Hook, denn vor dem Ja der Person ist noch nichts gebaut. Lege dann `.polier/abnahme.yaml` nach `vorlagen/abnahme.yaml` an:
-   - Nur Befehle, die es im Projekt gibt oder die du im selben Zug einrichtest (z. B. ein Testskript).
-   - Jede Regel und jeder Ablauf aus dem Grundriss braucht mindestens einen Test, auf den ein Kriterium zeigt. Fehlt der Test noch, gehört "Test für ... schreiben" zur Aufgabe. Ein Kriterium, das immer grün ist, ist keins.
-   - Nur das einfache Format der Vorlage: `name`, `befehl`, optional `timeout`.
-   - Trage die Kriterien auch in die Tabelle "Abnahme" im Grundriss ein.
+6. **Bestätigen lassen.** Höchstens zehn Zeilen: Ziel in einem Satz, die Abläufe, die Regeln, die Abnahmebefehle. Frag, ob gebaut werden soll. Nach dem Ja lösch als Erstes `.polier/grundriss.entwurf`, dann bau.
 
-5. **Protokolldateien ignorieren.** Ergänze `.gitignore` um `.polier/bautagebuch.jsonl`, `.polier/abnahme_stand.json`, `.polier/kolonne.laeuft` und `.polier/grundriss.entwurf`. Grundriss und Abnahme gehören ins Repo.
-
-6. **Bestätigen lassen.** Zeig eine kurze Zusammenfassung: Ziel in einem Satz, die Abläufe, die Regeln, die Abnahmebefehle. Frag, ob gebaut werden soll. Bau erst nach einem Ja. Lösch dann als Erstes `.polier/grundriss.entwurf`, damit die Abnahme wieder greift.
-
-## Regeln
-
-- Kein Code vor dem bestätigten Grundriss.
-- Die Abnahmekriterien schwächst du später nie ab, um sie grün zu bekommen. Will die Person sie ändern, ändert sie den Grundriss mit.
-- Beispielnamen immer neutral (Max Mustermann), nie echte Daten der Person.
+Kein Code vor dem Ja. Kriterien später nie abschwächen, um sie grün zu bekommen: Will die Person sie ändern, ändert sich der Bauplan mit. Beispielnamen immer neutral (Max Mustermann).

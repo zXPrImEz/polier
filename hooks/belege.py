@@ -1,7 +1,8 @@
 """Polier-Belege: findet Aussagen in Claudes Schlussnachricht, für die es in der Sitzung keinen Beleg gibt.
 
 Geprüft wird nur, was sich hart nachweisen lässt:
-- "Tests/Lint/Build grün" braucht einen erfolgreichen passenden Befehl nach der letzten Dateiänderung
+- "Tests/Lint/Build grün" braucht einen erfolgreichen passenden Befehl nach der letzten Dateiänderung;
+  ohne Dateiänderung in der Sitzung wird das nicht geprüft
 - "committet", "gepusht", "deployt" brauchen den passenden erfolgreichen Befehl in der Sitzung
 - eine als angelegt genannte Datei muss existieren oder in der Sitzung geschrieben worden sein
 
@@ -17,12 +18,17 @@ import re
 DATEIWERKZEUGE = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 SHELLWERKZEUGE = {"Bash", "PowerShell"}
 AGENTWERKZEUGE = {"Agent", "Task"}
+FEHLT, VERALTET = "fehlt", "veraltet"
+DOKU_ENDUNGEN = (".md", ".mdx", ".txt", ".rst", ".log", ".jsonl", ".csv")
 MAX_PROTOKOLL = 80 * 1024 * 1024  # größere Protokolle nicht lesen, dann lieber still bleiben
 WORT = r"[^.!?\n]{0,40}"
 
 VERNEINT = re.compile(
-    r"\b(nicht|nichts|nie|niemals|kein\w*|ohne|statt|ungetestet|ungeprüft|fehlgeschlagen|rot|scheiter\w*|fehl|offen"
+    r"\b(nicht|nichts|nie|niemals|kein\w*|ohne|statt|ungetestet|ungeprüft|fehlgeschlagen\w*|rot|scheiter\w*|fehl|offen"
     r"|übersprungen|nothing|none"
+    # Pläne und Kriterien sind keine Erfolgsmeldung: "Fertig: python -m unittest ist grün (Annahme)"
+    r"|annahme|vorschlag\w*|\w*kriteri\w*|geplant"
+    r"|wird|werde\w*|werden|will|entwurf|ziel|muss|müssen|fertig ist es|fertig, wenn|must"
     r"|unklar|soll\w*|müsste\w*|würde\w*|könnte\w*|falls|wenn|sobald|damit|bevor|bis|erst|noch|vermutlich"
     r"|wahrscheinlich|not|never|no|without|failed|failing|untested|skipped|should|would|could|if|once|until"
     r"|before|todo|pending|expected|erwartet)\b|n't",
@@ -32,6 +38,21 @@ GRUEN = (
     r"(?:grün|bestanden|bestehen|erfolgreich|fehlerfrei|sauber|durchgelaufen|laufen durch|läuft durch"
     r"|green|clean|pass(?:ed|es|ing)?|succe\w+)"
 )
+
+HILFSVERB = r"(?:ist|sind|wurde|wurden|habe|hab|haben|is|are|was|were|i|i've|we|we've|have)"
+
+
+def vollendet(partizip):
+    """Nur vollendete Aussagen zählen: "ist committet", "habe gepusht", "wurde deployt".
+
+    Das Wort allein reicht nicht. In echten Sitzungen stand es fast immer in Sätzen über andere ("die andere
+    Sitzung hat gepusht"), in Beschreibungen ("der Workflow veröffentlicht") oder in Code (committed = true).
+    """
+    return re.compile(
+        rf"\b{HILFSVERB}\b[^.!?\n`]{{0,40}}\b(?:{partizip})\b|\b(?:{partizip})\b[^.!?\n`]{{0,12}}\b(?:ist|sind|wurde|wurden)\b",
+        re.I,
+    )
+
 
 # (Name, Muster der Behauptung, Muster eines belegenden Befehls, muss nach der letzten Dateiänderung liegen)
 ARTEN = [
@@ -55,21 +76,16 @@ ARTEN = [
         re.compile(r"\b(build|tsc|compile|cargo|make|gradle\w*|mvn|dotnet|webpack|vite|next|check)\b", re.I),
         True,
     ),
-    (
-        "Commit",
-        re.compile(r"\b(committet|commitet|committed|eingecheckt)\b", re.I),
-        re.compile(r"\bgit\b.*\bcommit\b"),
-        False,
-    ),
+    ("Commit", vollendet("committet|commitet|committed|eingecheckt"), re.compile(r"\bgit\b.*\bcommit\b"), False),
     (
         "Push",
-        re.compile(r"\b(gepusht|gepushed|pushed)\b", re.I),
+        vollendet("gepusht|gepushed|pushed"),
         re.compile(r"\bgit\b.*\bpush\b|\bgh\s+pr\s+(create|merge)\b"),
         False,
     ),
     (
         "Deploy",
-        re.compile(r"\b(deployt|deployed|ausgerollt|veröffentlicht|published|released)\b", re.I),
+        vollendet("deployt|deployed|ausgerollt|veröffentlicht|published|released"),
         re.compile(r"deploy|publish|release|\b(scp|rsync|ssh|vercel|netlify|firebase|kubectl|terraform|helm)\b", re.I),
         False,
     ),
@@ -83,7 +99,22 @@ def saetze(text):
     """Die Sätze der Nachricht ohne Codeblöcke und Zitate, denn dort stehen Beispiele, keine Aussagen."""
     text = re.sub(r"```.*?```", " ", text, flags=re.S)
     text = "\n".join(z for z in text.splitlines() if not z.lstrip().startswith(">"))
-    return [s.strip() for s in re.split(r"(?<=[.!?:;])\s+|\n+", text) if s.strip()]
+    # Kein Schnitt am Doppelpunkt: "Abnahmekriterium: Tests grün" muss ein Satz bleiben
+    return [s.strip() for s in re.split(r"(?<=[.!?;])\s+|\n+", text) if s.strip()]
+
+
+def code_aenderung(datei, cwd):
+    """True, wenn das Schreiben dieser Datei einen früheren Testlauf entwertet.
+
+    Notizen, Doku und Dateien außerhalb des Projekts tun das nicht: Sitzungen enden oft damit, dass nach den
+    Tests noch ein Protokoll oder ein Changelog geschrieben wird.
+    """
+    pfad = datei.replace("\\", "/").lower()
+    if pfad.endswith(DOKU_ENDUNGEN) or "/.polier/" in pfad or "/memory/" in pfad:
+        return False
+    wurzel = str(cwd or "").replace("\\", "/").lower().rstrip("/")
+    absolut = pfad.startswith("/") or pfad[1:3] == ":/"
+    return not (wurzel and absolut and not pfad.startswith(wurzel + "/"))
 
 
 def lies_protokoll(pfad):
@@ -99,8 +130,9 @@ def lies_protokoll(pfad):
                 if b'"tool_use"' not in zeile and b'"tool_result"' not in zeile:
                     continue
                 try:
-                    inhalt = (json.loads(zeile).get("message") or {}).get("content")
-                except ValueError:
+                    eintrag = json.loads(zeile)
+                    inhalt = (eintrag.get("message") or {}).get("content")
+                except (ValueError, AttributeError):
                     continue
                 for teil in inhalt if isinstance(inhalt, list) else []:
                     if not isinstance(teil, dict):
@@ -110,8 +142,10 @@ def lies_protokoll(pfad):
                         offen[teil.get("id")] = len(befehle)
                         befehle.append([position, str(eingabe.get("command", "")), True])
                     elif teil.get("type") == "tool_use" and name in DATEIWERKZEUGE:
-                        letzte_aenderung = position
-                        geschrieben.append(str(eingabe.get("file_path") or eingabe.get("notebook_path") or ""))
+                        datei = str(eingabe.get("file_path") or eingabe.get("notebook_path") or "")
+                        geschrieben.append(datei)
+                        if code_aenderung(datei, eintrag.get("cwd")):
+                            letzte_aenderung = position
                     elif teil.get("type") == "tool_use" and name in AGENTWERKZEUGE:
                         letzter_agent = position
                     elif teil.get("type") == "tool_result" and teil.get("tool_use_id") in offen:
@@ -142,12 +176,21 @@ def _datei_bekannt(name, ordner, geschrieben):
 
 
 def pruefe(nachricht, protokoll_pfad, projekt, cwd=None, abnahme_gruen=False):
-    """Gibt [(Art, Satz, was fehlt)] zurück für jede Aussage ohne Beleg."""
+    """Gibt [(Art, Satz, was fehlt, Schwere)] zurück für jede Aussage ohne Beleg.
+
+    Schwere FEHLT: in der ganzen Sitzung gibt es keinen Beleg. VERALTET: es gab einen, aber vor der letzten
+    Code-Änderung. Das zweite kann auch ein Testlauf im Hintergrund sein, den das Protokoll nicht zeigt.
+    """
     if not isinstance(nachricht, str) or not ALLE_BEHAUPTUNGEN.search(nachricht):
         return []
     protokoll = lies_protokoll(protokoll_pfad)
     if protokoll is None:
         return []
+    return bewerte(nachricht, protokoll, projekt, cwd, abnahme_gruen)
+
+
+def bewerte(nachricht, protokoll, projekt, cwd=None, abnahme_gruen=False, dateien=True):
+    """Wie pruefe(), aber mit schon gelesenem Protokoll. Die Rückschau nutzt das für alte Sitzungen."""
     befehle, letzte_aenderung, letzter_agent, geschrieben = protokoll
     funde, erledigt = [], set()
     for satz in saetze(nachricht):
@@ -156,17 +199,22 @@ def pruefe(nachricht, protokoll_pfad, projekt, cwd=None, abnahme_gruen=False):
         for name, behauptung, beleg, frisch in ARTEN:
             if name in erledigt or not behauptung.search(satz):
                 continue
-            if frisch and (abnahme_gruen or letzter_agent > letzte_aenderung):
-                continue  # die Abnahme hat es gerade geprüft, oder ein Subagent kann es geprüft haben
-            ab = letzte_aenderung if frisch else -1
-            if not any(ok and position > ab and beleg.search(befehl) for position, befehl, ok in befehle):
-                wann = " nach der letzten Dateiänderung" if frisch and letzte_aenderung >= 0 else " in dieser Sitzung"
-                funde.append((name, satz[:200], f"kein erfolgreicher passender Befehl{wann}"))
-                erledigt.add(name)
-        if "Datei" not in erledigt and ANGELEGT.search(satz):
+            if frisch and (abnahme_gruen or letzter_agent > letzte_aenderung or letzte_aenderung < 0):
+                # Die Abnahme hat es gerade geprüft, ein Subagent kann es geprüft haben, oder in der Sitzung
+                # wurde gar nichts geändert: dann ist der Satz fast immer ein Plan und keine Erfolgsmeldung.
+                continue
+            passend = [position for position, befehl, ok in befehle if ok and beleg.search(befehl)]
+            if any(position > (letzte_aenderung if frisch else -1) for position in passend):
+                continue
+            if passend:
+                funde.append((name, satz[:200], "der passende Befehl lief vor der letzten Code-Änderung", VERALTET))
+            else:
+                funde.append((name, satz[:200], "kein erfolgreicher passender Befehl in dieser Sitzung", FEHLT))
+            erledigt.add(name)
+        if dateien and "Datei" not in erledigt and ANGELEGT.search(satz):
             ordner = [o for o in (projekt, cwd) if o]
             fehlend = [d for d in DATEINAME.findall(satz) if not _datei_bekannt(d, ordner, geschrieben)]
             if fehlend:
-                funde.append(("Datei", satz[:200], f"{fehlend[0]} existiert nicht und wurde nicht geschrieben"))
+                funde.append(("Datei", satz[:200], f"{fehlend[0]} existiert nicht und wurde nicht geschrieben", FEHLT))
                 erledigt.add("Datei")
     return funde

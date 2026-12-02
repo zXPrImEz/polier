@@ -8,18 +8,16 @@ disable-model-invocation: true
 
 Du prüfst, ob der Bauplan trägt, bevor darauf gebaut wird. Du änderst nichts, ohne zu fragen.
 
-## Ablauf
+1. **Mechanisch.** Führe `python3 statik.py <Projektordner>` aus diesem Skill-Ordner aus (unter Windows `python`). Das Skript findet fehlende Abschnitte, Platzhalter, Rollen ohne Rechte, Abläufe ohne Schritte oder Fehlerfall und Kriterien, die unlesbar oder immer grün sind oder deren Programm fehlt.
 
-1. **Mechanische Prüfung.** Führe `python3 statik.py <Projektordner>` aus diesem Skill-Ordner aus (unter Windows `python` statt `python3`). Das Skript findet fehlende Abschnitte, stehengebliebene Platzhalter, Rollen ohne Rechte, Abläufe ohne Schritte oder Fehlerfall, unlesbare oder immer grüne Kriterien und Befehle, die es nicht gibt.
-
-2. **Inhaltliche Prüfung.** Lies `.polier/grundriss.md` und `.polier/abnahme.yaml` selbst und prüfe:
-   - Hat jede Regel mindestens ein Kriterium oder einen Test, der sie wirklich prüft?
+2. **Inhaltlich.** Lies `.polier/grundriss.md` und `.polier/abnahme.yaml` und prüfe, was das Skript nicht kann:
+   - Hat jede Regel ein Kriterium oder einen Test, der sie wirklich prüft?
    - Endet jeder Ablauf mit einem Ergebnis, das die Person sieht? Hat jeder Fehlerfall einen Ausweg?
-   - Taucht jede Rolle aus den Abläufen auch in der Rollentabelle auf, und umgekehrt?
+   - Stehen alle Rollen aus den Abläufen in der Rollentabelle, und umgekehrt?
    - Widersprechen sich Regeln, Rechte oder "Nicht im Umfang"?
-   - Sind Daten erwähnt, die niemand anlegt, oder Daten, die niemand sieht?
-   - Gibt es offene Fragen, die den Bau blockieren?
+   - Gibt es Daten, die niemand anlegt oder niemand sieht?
+   - Blockiert eine offene Frage den Bau?
 
-3. **Bericht.** Eine Liste der Befunde, die schwersten zuerst. Je Befund: wo er steht, warum er beim Bauen Ärger macht und ein konkreter Vorschlag. Am Ende genau eine Zeile: "Trägt" oder "Trägt nicht, N Befunde".
+3. **Bericht.** Höchstens zehn Befunde, die schwersten zuerst, je zwei Zeilen: wo es steht und warum es beim Bauen Ärger macht, dann ein konkreter Vorschlag. Letzte Zeile: "Trägt" oder "Trägt nicht, N Befunde". Keine Einleitung.
 
-4. **Nachbessern nur mit Zustimmung.** Frag, welche Vorschläge du in Grundriss und Abnahme übernehmen sollst. Kriterien werden dabei nie schwächer, nur genauer.
+4. **Nachbessern nur mit Zustimmung.** Frag, welche Vorschläge du übernehmen sollst. Kriterien werden dabei nie schwächer, nur genauer.
