@@ -22,6 +22,7 @@ Alle drei Prüfungen müssen grün sein, bevor etwas nach `main` geht.
 - `skills/grundriss/`: Interview-Skill mit den Vorlagen für `grundriss.md` und `abnahme.yaml`.
 - `skills/skizze/`: klickbarer HTML-Ablauf aus dem Grundriss, Vorlage `vorlagen/skizze.html` (eine Datei, keine externen Ressourcen).
 - `skills/statik/`: Planprüfung; `statik.py` prüft das Mechanische, den Rest der Skill.
+- `skills/kolonne/`: Bauleitung; schneidet unabhängige Lose, startet je Los einen Subagenten mit `isolation: "worktree"`, mergt einzeln mit Abnahme.
 - `agents/gutachter.md`: kalter Prüf-Subagent, liest nur Diff und Grundriss.
 - `messung/`: `messe.py` misst die Aufgaben in `messung/aufgaben/` mit und ohne Plugin (kostet echte Tokens, nicht Teil der Tests); Ergebnisse in `messung/ergebnisse.md`.
 - `.claude-plugin/marketplace.json`: Marktplatz-Eintrag; Version mit `plugin.json` und `pyproject.toml` gleich halten. Prüfen mit `claude plugin validate .`.

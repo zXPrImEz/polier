@@ -9,7 +9,7 @@
       "name": "polier",
       "source": "./",
       "description": "Bauplan, Bauaufsicht und Abnahme für Claude Code: plant mit dir, stoppt gefährliche Befehle und lässt Claude erst fertig melden, wenn deine Kriterien grün sind.",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "license": "Apache-2.0"
     }
   ]

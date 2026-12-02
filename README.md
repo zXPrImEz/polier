@@ -20,8 +20,9 @@ Zum Ausprobieren ohne Installation: `git clone https://github.com/zXPrImEz/polie
 4. **Bauaufsicht**: Während Claude baut, stoppen vier Schranken gefährliche Befehle (unten).
 5. **Abnahme**: Will Claude aufhören, führt ein `Stop`-Hook jeden Befehl aus `.polier/abnahme.yaml` aus. Ist einer rot, muss Claude weiterarbeiten und bekommt die Fehlerausgabe. Nach drei roten Versuchen in einer Sitzung entscheidest du. Hat sich seit der letzten grünen Abnahme nichts geändert, wird nicht neu geprüft.
 6. **Gutachter**: Ist die Änderung groß (ab 150 geänderten Zeilen), verlangt die Abnahme einmal pro Sitzung ein Gutachten des Subagenten `gutachter`. Er sieht nur Diff und Grundriss, nicht das Gespräch, und meldet Regelverstöße, Fehler und fehlende Tests.
+7. **Kolonne** (`/polier:kolonne 3`): Die Bauleitung schneidet unabhängige Lose aus dem Grundriss (keine gemeinsamen Dateien, keine Abhängigkeiten), lässt jedes von einem Subagenten parallel in einem eigenen Git-Worktree bauen, bis die Abnahme grün ist, und mergt die Lose einzeln, mit Abnahme nach jedem Merge. Konflikte und rote Lose kommen zu dir, statt still aufgelöst zu werden.
 
-Grundriss und Abnahme gehören ins Repo des Projekts. `.polier/bautagebuch.jsonl` und `.polier/abnahme_stand.json` sind Protokolle und kommen in die `.gitignore`.
+Grundriss und Abnahme gehören ins Repo des Projekts. `.polier/bautagebuch.jsonl`, `.polier/abnahme_stand.json` und `.polier/kolonne.laeuft` sind Protokolle und kommen in die `.gitignore`.
 
 ```yaml
 # .polier/abnahme.yaml
@@ -83,7 +84,7 @@ Polier ist eine Leitplanke, kein Tresor. Es erkennt nur, was es lesen kann: Prog
 | ohne Polier | 15 von 15 | 251.324 | 0,0069 | 6,9 |
 | mit Polier | 15 von 15 | 244.218 | 0,0071 | 6,2 |
 
-Ehrlich gelesen: Bei kleinen Aufgaben mit sichtbaren Tests macht Polier keinen messbaren Unterschied. Claude führt die Tests dort auch ohne Plugin selbst aus, und die Unterschiede in Tokens und Kosten liegen im Rauschen. Gut ist: Polier kostet in diesem Fall fast nichts extra. Wo Claude ohne Polier unfertig aufhören würde, bei größeren Aufgaben, langen Sitzungen oder Kriterien jenseits der Unit-Tests, ist noch nicht gemessen. Das ist der nächste Messschritt.
+Ehrlich gelesen: Bei kleinen Aufgaben mit sichtbaren Tests macht Polier keinen messbaren Unterschied. Claude führt die Tests dort auch ohne Plugin selbst aus, und die Unterschiede in Tokens und Kosten liegen im Rauschen. Gut ist: Polier kostet in diesem Fall fast nichts extra. Wo Claude ohne Polier unfertig aufhören würde, bei größeren Aufgaben, langen Sitzungen oder Kriterien jenseits der Unit-Tests, ist noch nicht gemessen. Das ist der nächste Messschritt. Hinweis: Diese Läufe hatten die globale `CLAUDE.md` der messenden Person geladen, also für beide Varianten dieselben Zusatzregeln. Seit v1.1.0 schottet `messe.py` die Läufe per Zusatz-Prompt ab.
 
 ## Entwicklung
 
@@ -104,7 +105,7 @@ Jede Schranke hat eine Fallsammlung `tests/faelle_<schranke>.jsonl` mit mindeste
 | 1 · Bauaufsicht | Schranken Geheimnisse, Deploy, Migration; Lücken schließen; Schattenlauf | fertig, Schattenlauf läuft |
 | 2 · Grundriss und Abnahme | Interview-Skill, `grundriss.md`, `abnahme.yaml`, Stop-Hook, Gutachter | fertig |
 | 3 · Skizze, Statik, v1.0 | Klickbarer HTML-Ablauf, Planprüfung, Messwerte, Release | fertig (v1.0.0) |
-| 4 · Bauleitung (optional) | Parallele Aufgaben in Git-Worktrees, Codex | offen |
+| 4 · Bauleitung (optional) | Parallele Aufgaben in Git-Worktrees; Codex zurückgestellt | Kolonne fertig (v1.1.0) |
 
 ## Lizenz
 
