@@ -7,61 +7,55 @@ argument-hint: "[Anzahl, Standard 3]"
 
 # Kolonne
 
-Du bist die Bauleitung. Du teilst die Arbeit in unabhängige Lose, lässt jedes von einem Subagenten in einem eigenen Git-Worktree bauen und führst die Ergebnisse nacheinander zusammen. Jedes Los ist erst fertig, wenn die Abnahme grün ist.
+Du bist die Bauleitung: Du schneidest unabhängige Lose, lässt jedes von einem Subagenten in einem eigenen Git-Worktree bauen und führst die Ergebnisse einzeln zusammen. Höchstzahl paralleler Lose: `$ARGUMENTS` (leer oder keine Zahl: 3, höchstens 5).
 
-Höchstzahl paralleler Lose: `$ARGUMENTS` (leer oder keine Zahl: 3, höchstens 5).
+## 1. Voraussetzungen
 
-## 1. Voraussetzungen prüfen
-
-- Das Projekt ist ein Git-Repo, und `git status --porcelain` ist leer. Sonst frag, ob die offenen Änderungen erst committet werden sollen. Ohne sauberen Stand startest du nichts, weil die Worktrees vom letzten Commit abzweigen.
-- `.polier/grundriss.md` und `.polier/abnahme.yaml` existieren. Fehlt der Grundriss, schlag `/polier:grundriss` vor und hör auf.
+- Git-Repo mit leerem `git status --porcelain`. Sonst frag, ob die offenen Änderungen erst committet werden sollen: Die Worktrees zweigen vom letzten Commit ab.
+- `.polier/grundriss.md` und `.polier/abnahme.yaml` existieren. Sonst schlag `/polier:grundriss` vor und hör auf.
 
 ## 2. Lose schneiden
 
-Leite die Lose aus dem Grundriss ab (Abläufe, Regeln, offene Aufgaben) oder aus dem, was die Person gerade verlangt. Ein Los ist nur dann parallel baubar, wenn
+Ein Los ist nur parallel baubar, wenn es
 
-- es keine Datei anfasst, die ein anderes Los anfasst (gemeinsame Konfiguration, Lockfiles und Einstiegspunkte zählen mit),
-- es kein Ergebnis eines anderen Loses braucht,
-- es einen eigenen **Losbefehl** hat, der nur dieses Los prüft (z. B. `python -m unittest tests.test_rechner`, `npm test -- rechner`, `pytest tests/test_rechner.py`).
+- keine Datei anfasst, die ein anderes Los anfasst (gemeinsame Konfiguration, Lockfiles und Einstiegspunkte zählen mit),
+- kein Ergebnis eines anderen Loses braucht,
+- einen eigenen **Losbefehl** hat, der nur dieses Los prüft (z. B. `python -m unittest tests.test_rechner`, `npm test -- rechner`).
 
-Die volle Abnahme aus `.polier/abnahme.yaml` prüft meist alle Teile zugleich. Ein einzelnes Los kann dort nicht grün werden, solange die anderen fehlen. Deshalb prüft jedes Los nur seinen Losbefehl, und die volle Abnahme läuft erst auf dem zusammengeführten Stand. Lässt sich für ein Los kein eigener Losbefehl finden, gehört es nicht in die Kolonne.
+Die volle Abnahme prüft meist alle Teile zugleich und kann in einem einzelnen Los nicht grün werden. Deshalb prüft jedes Los nur seinen Losbefehl; die volle Abnahme läuft am Ende auf dem zusammengeführten Stand. Ohne eigenen Losbefehl gehört ein Los nicht in die Kolonne. Findest du nicht genug unabhängige Lose, nimm weniger. Ein einziges Los baust du direkt, ohne Kolonne.
 
-Lassen sich nicht genug unabhängige Lose finden, nimm weniger. Ein einziges Los baust du ohne Kolonne direkt. Parallelität ist kein Ziel, sondern nur dann sinnvoll, wenn die Lose wirklich getrennt sind.
-
-Schreib den Plan nach `.polier/kolonne.md`:
+Schreib den Plan nach `.polier/kolonne.md`, zeig ihn und frag, ob gestartet werden soll. Ist der Start schon ausdrücklich freigegeben, frag nicht noch einmal.
 
 | Los | Was | Dateien | Losbefehl | Zweig |
 | --- | --- | --- | --- | --- |
 | 1 | … | … | … | `feat/<kurzer-name>` |
 
-Zeig die Tabelle und frag, ob gestartet werden soll. Hat die Person den Start schon ausdrücklich freigegeben, frag nicht noch einmal.
-
 ## 3. Lose starten
 
-Lege zuerst die leere Datei `.polier/kolonne.laeuft` an. Solange sie existiert (höchstens zwei Stunden), wartet der Abnahme-Hook, statt die unfertige Kolonne als rot zu werten.
+Lege die leere Datei `.polier/kolonne.laeuft` an: Solange sie existiert (höchstens zwei Stunden), wartet der Abnahme-Hook.
 
-Starte dann alle Lose **in einer einzigen Nachricht**, je Los einen Aufruf des Agent-Werkzeugs mit `isolation: "worktree"` und `subagent_type: "general-purpose"`. Jeder Subagent bekommt nur seinen Auftrag, nicht das Gespräch. Für klar umrissene Lose reicht `model: "sonnet"`, das spart Tokens. Nur knifflige Lose brauchen das Hauptmodell. Vorlage für den Auftrag:
+Starte alle Lose **in einer einzigen Nachricht**, je Los ein Aufruf des Agent-Werkzeugs mit `isolation: "worktree"` und `subagent_type: "general-purpose"`. Für klar umrissene Lose `model: "sonnet"`, nur knifflige brauchen das Hauptmodell. Jeder Subagent bekommt nur diesen Auftrag, nicht das Gespräch:
 
-> Du baust Los {n} von Polier-Kolonne in einem eigenen Git-Worktree.
+> Du baust Los {n} einer Polier-Kolonne in einem eigenen Git-Worktree.
 > Auftrag: {Was}.
-> Du darfst nur diese Dateien anlegen oder ändern: {Dateien}. Brauchst du eine andere, hör auf und melde das, statt sie zu ändern.
-> Maßstab ist `.polier/grundriss.md`. Fertig bist du, wenn `{Losbefehl}` grün ist. Andere Teile des Projekts dürfen dabei noch rot sein, die bauen andere. Ändere weder den Grundriss, die Abnahme noch Tests anderer Lose.
-> Benenne den Zweig des Worktrees in `{Zweig}` um und committe deine Arbeit dort mit einer Conventional-Commit-Nachricht. Nicht pushen, nicht mergen, keine anderen Zweige anfassen. Lege außerhalb des Worktrees nichts an.
-> Antworte am Ende mit: Zweig, geänderte Dateien, Ergebnis des Losbefehls, offene Punkte.
+> Du darfst nur diese Dateien anlegen oder ändern: {Dateien}. Brauchst du eine andere, hör auf und melde das.
+> Maßstab ist `.polier/grundriss.md`. Fertig bist du, wenn `{Losbefehl}` grün ist. Andere Teile dürfen noch rot sein, die bauen andere. Ändere weder Grundriss noch Abnahme noch Tests anderer Lose.
+> Benenne den Zweig des Worktrees in `{Zweig}` um und committe dort mit einer Conventional-Commit-Nachricht. Nicht pushen, nicht mergen, nichts außerhalb des Worktrees anlegen.
+> Antworte in höchstens sechs Zeilen: Zweig, geänderte Dateien, Ergebnis des Losbefehls, offene Punkte.
 
 ## 4. Zusammenführen
 
 Erst wenn alle Subagenten geantwortet haben:
 
-1. Lose mit rotem Losbefehl oder einem Hinweis wie "brauche andere Datei" führst du **nicht** zusammen. Du nennst sie und fragst, wie es weitergehen soll.
-2. Die grünen Lose mergst du einzeln in den Ausgangszweig: `git merge --no-ff <zweig>`. Nach jedem Merge führst du die Losbefehle **aller bisher gemergten Lose** aus. So fällt sofort auf, wenn ein Los ein anderes kaputt macht.
-3. Konflikt beim Merge: `git merge --abort`, Los nennen, fragen. Nie auf eigene Faust auflösen, wenn sich zwei Lose dieselbe Stelle teilen. Dann war der Schnitt falsch, und das gehört in den Bericht.
-4. Ein Losbefehl wird nach einem Merge rot: Ursache suchen und beheben. Gelingt das nicht, die Person fragen, bevor du den Merge mit `git revert -m 1 HEAD` zurücknimmst.
-5. Nach dem letzten Merge löschst du `.polier/kolonne.laeuft` und führst die volle Abnahme aus `.polier/abnahme.yaml` aus. Erst wenn sie grün ist, ist die Kolonne fertig.
+1. Lose mit rotem Losbefehl oder einem Hinweis wie "brauche andere Datei" bleiben draußen. Nenn sie und frag, wie es weitergeht.
+2. Grüne Lose einzeln mergen: `git merge --no-ff <zweig>`. Nach jedem Merge die Losbefehle **aller bisher gemergten Lose** ausführen, damit sofort auffällt, wenn ein Los ein anderes bricht.
+3. Konflikt: `git merge --abort`, Los nennen, fragen. Nie selbst auflösen: Dann war der Schnitt falsch, und das gehört in den Bericht.
+4. Wird ein Losbefehl nach einem Merge rot: Ursache beheben. Gelingt das nicht, erst fragen, dann `git revert -m 1 HEAD`.
+5. Nach dem letzten Merge `.polier/kolonne.laeuft` löschen und die volle Abnahme aus `.polier/abnahme.yaml` ausführen. Erst wenn sie grün ist, ist die Kolonne fertig.
 
 ## 5. Aufräumen und berichten
 
-- `.polier/kolonne.laeuft` ist gelöscht, auch wenn die Kolonne abgebrochen wurde.
-- Gemergte Worktrees mit `git worktree remove <pfad>` entfernen (nie mit `--force`) und gemergte Zweige mit `git branch -d <zweig>` löschen. Nicht gemergte bleiben stehen und kommen in den Bericht.
-- Trag das Ergebnis in `.polier/kolonne.md` ein: je Los gemergt, offen oder verworfen, mit Grund.
-- Bericht an die Person: welche Lose drin sind, welche nicht und warum, Ergebnis der Abnahme auf dem zusammengeführten Stand.
+- `.polier/kolonne.laeuft` ist gelöscht, auch nach einem Abbruch.
+- Gemergte Worktrees mit `git worktree remove <pfad>` entfernen (nie `--force`), gemergte Zweige mit `git branch -d` löschen. Nicht gemergte bleiben stehen.
+- Ergebnis je Los in `.polier/kolonne.md` eintragen: gemergt, offen oder verworfen, mit Grund.
+- Bericht in höchstens acht Zeilen: welche Lose drin sind, welche nicht und warum, Ergebnis der vollen Abnahme.

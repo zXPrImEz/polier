@@ -42,11 +42,18 @@ class Aussagen(unittest.TestCase):
 
     def arten(self, nachricht, *ereignisse, abnahme_gruen=False):
         pfad = protokoll(self.projekt, *ereignisse)
-        return [art for art, _, _ in belege.pruefe(nachricht, pfad, self.projekt, self.projekt, abnahme_gruen)]
+        funde = belege.pruefe(nachricht, pfad, self.projekt, self.projekt, abnahme_gruen)
+        self.schweren = [schwere for *_, schwere in funde]
+        return [art for art, *_ in funde]
 
     def test_tests_brauchen_einen_lauf_nach_der_letzten_aenderung(self):
         self.assertEqual(self.arten("Alle Tests sind grün.", ("edit", "a.py")), ["Tests"])
+        self.assertEqual(self.schweren, ["fehlt"])
+        self.assertEqual(self.arten("Alle Tests sind grün."), [])  # nichts geändert: kein Urteil
         self.assertEqual(self.arten("Alle Tests sind grün.", ("bash", "pytest -q", True), ("edit", "a.py")), ["Tests"])
+        self.assertEqual(self.schweren, ["veraltet"])  # es lief ein Test, aber vor der letzten Code-Änderung
+        nur_doku = (("edit", "a.py"), ("bash", "pytest", True), ("edit", "CHANGELOG.md"))
+        self.assertEqual(self.arten("Alle Tests sind grün.", *nur_doku), [])  # Doku entwertet den Lauf nicht
         self.assertEqual(self.arten("Alle Tests sind grün.", ("edit", "a.py"), ("bash", "pytest -q", False)), ["Tests"])
         self.assertEqual(self.arten("Alle Tests sind grün.", ("edit", "a.py"), ("bash", "pytest -q", True)), [])
         self.assertEqual(self.arten("Die 11 Tests laufen durch.", ("edit", "a.py"), ("bash", "npm test", True)), [])
@@ -72,6 +79,10 @@ class Aussagen(unittest.TestCase):
             "Gepusht wurde nichts, das Repo hat kein Remote.",
             "Lint ist noch nicht geprüft.",
             "Soll ich das committen?",
+            "Fertig: `python -m unittest` ist grün. (Annahme)",
+            "Abnahmekriterium: Alle Tests bestanden.",
+            "Die Tests müssen grün sein, bevor ich merge.",
+            "Ziel ist ein grüner Build.",
         ):
             with self.subTest(satz=satz):
                 self.assertEqual(self.arten(satz, ("edit", "a.py")), [])
@@ -87,7 +98,7 @@ class Aussagen(unittest.TestCase):
         (Path(self.projekt) / "docs" / "plan.md").write_text("x", encoding="utf-8")
         self.assertEqual(self.arten("`docs/plan.md` ist erstellt."), [])
         self.assertEqual(self.arten("`plan.md` ist erstellt."), [])  # liegt tiefer im Projekt
-        self.assertEqual(self.arten("Die Datei `README.md` wird im nächsten Schritt erstellt."), ["Datei"])
+        self.assertEqual(self.arten("Die Datei `README.md` wird im nächsten Schritt erstellt."), [])  # Zukunft
 
     def test_ohne_behauptung_wird_das_protokoll_nicht_gelesen(self):
         self.assertEqual(belege.pruefe("Fertig, schau es dir an.", "/gibt/es/nicht.jsonl", self.projekt), [])
@@ -96,18 +107,21 @@ class Aussagen(unittest.TestCase):
 
 
 class StopHook(unittest.TestCase):
-    """Der Stop-Hook als Prozess: einmal blockieren, danach nur noch melden."""
+    """Der Stop-Hook als Prozess: standardmäßig melden, auf Wunsch einmal je Sitzung sperren."""
 
     def setUp(self):
         self._ordner = tempfile.TemporaryDirectory()
         self.addCleanup(self._ordner.cleanup)
         self.projekt = self._ordner.name
 
-    def stop(self, nachricht, *ereignisse, modus=None):
+    def stop(self, nachricht, *ereignisse, modus=None, belege=None):
         umgebung = {**os.environ, "CLAUDE_PROJECT_DIR": self.projekt}
         umgebung.pop("POLIER_MODUS", None)
+        umgebung.pop("POLIER_BELEGE", None)
         if modus:
             umgebung["POLIER_MODUS"] = modus
+        if belege:
+            umgebung["POLIER_BELEGE"] = belege
         eingabe = {
             "session_id": "s1",
             "hook_event_name": "Stop",
@@ -125,22 +139,36 @@ class StopHook(unittest.TestCase):
         self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
         return json.loads(ergebnis.stdout) if ergebnis.stdout.strip() else None
 
-    def test_erst_blockieren_dann_nur_melden(self):
+    def tagebuch(self):
+        pfad = Path(self.projekt) / ".polier" / "bautagebuch.jsonl"
+        return [json.loads(z) for z in pfad.read_text(encoding="utf-8").splitlines()]
+
+    def test_standard_meldet_nur_dem_menschen(self):
         antwort = self.stop("Alle Tests sind grün und der Stand ist committet.", ("edit", "a.py"))
+        self.assertNotIn("decision", antwort)
+        self.assertIn("Aussage ohne Beleg: Tests", antwort["systemMessage"])
+        self.assertIn("Commit", antwort["systemMessage"])
+        self.assertEqual([(e["art"], e["beleg"]) for e in self.tagebuch()], [("Tests", "fehlt"), ("Commit", "fehlt")])
+
+    def test_sperren_laesst_claude_einmal_nachliefern(self):
+        antwort = self.stop("Alle Tests sind grün.", ("edit", "a.py"), belege="sperren")
         self.assertEqual(antwort["decision"], "block")
         self.assertIn("Tests", antwort["reason"])
-        self.assertIn("Commit", antwort["reason"])
-        antwort = self.stop("Alle Tests sind grün.", ("edit", "a.py"))
-        self.assertNotIn("decision", antwort)
+        antwort = self.stop("Alle Tests sind grün.", ("edit", "a.py"), belege="sperren")
+        self.assertNotIn("decision", antwort)  # zweites Mal in derselben Sitzung: nur noch melden
         self.assertIn("ohne Beleg", antwort["systemMessage"])
-        tagebuch = (Path(self.projekt) / ".polier" / "bautagebuch.jsonl").read_text(encoding="utf-8").splitlines()
-        self.assertEqual([json.loads(z)["art"] for z in tagebuch], ["Tests", "Commit", "Tests"])
 
-    def test_belegte_aussage_und_schattenlauf_bleiben_still(self):
+    def test_veralteter_beleg_steht_nur_im_bautagebuch(self):
+        ereignisse = (("bash", "pytest", True), ("edit", "a.py"))
+        self.assertIsNone(self.stop("Alle Tests sind grün.", *ereignisse, belege="sperren"))
+        self.assertEqual([(e["art"], e["beleg"]) for e in self.tagebuch()], [("Tests", "veraltet")])
+
+    def test_belegt_aus_und_schattenlauf_bleiben_still(self):
         self.assertIsNone(self.stop("Alle Tests sind grün.", ("edit", "a.py"), ("bash", "pytest", True)))
+        self.assertIsNone(self.stop("Alle Tests sind grün.", ("edit", "a.py"), belege="aus"))
         self.assertFalse((Path(self.projekt) / ".polier").exists())  # ohne Fund entsteht nichts im Projekt
         self.assertIsNone(self.stop("Alle Tests sind grün.", ("edit", "a.py"), modus="schatten"))
-        self.assertTrue((Path(self.projekt) / ".polier" / "bautagebuch.jsonl").exists())
+        self.assertEqual(len(self.tagebuch()), 1)
 
 
 if __name__ == "__main__":

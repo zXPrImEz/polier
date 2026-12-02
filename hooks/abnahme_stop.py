@@ -265,11 +265,14 @@ def entscheide(daten, projekt):
 def mit_belegen(daten, projekt, antwort):
     """Prüft Claudes Schlussnachricht auf Aussagen ohne Beleg, sofern nicht schon die Abnahme blockiert.
 
-    Beim ersten Fund in einer Sitzung muss Claude nachliefern oder die Aussage korrigieren. Danach geht nur noch
-    eine Meldung an den Menschen, damit eine falsche Erkennung niemanden in eine Schleife zwingt.
+    Jeder Fund kommt ins Bautagebuch. Fehlt ein Beleg ganz, bekommt der Mensch eine Meldung. Mit
+    POLIER_BELEGE=sperren muss Claude beim ersten solchen Fund einer Sitzung nachliefern oder die Aussage
+    korrigieren; POLIER_BELEGE=aus schaltet die Prüfung ab.
     """
     if antwort and antwort.get("decision") == "block":
         return antwort
+    if pausiert(os.path.join(projekt, ".polier")):
+        return antwort  # in der Planung stehen Kriterien im Text, keine Erfolgsmeldungen
     import belege
 
     funde = belege.pruefe(
@@ -282,11 +285,14 @@ def mit_belegen(daten, projekt, antwort):
     if not funde:
         return antwort
     modus = os.environ.get("POLIER_MODUS", "scharf").lower()
-    for art, satz, fehlt in funde:
+    strenge = os.environ.get("POLIER_BELEGE", "melden").lower()  # melden | sperren | aus
+    if strenge == "aus":
+        return antwort
+    for art, satz, fehlt, schwere in funde:
         ins_bautagebuch(
             {
                 "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                "beleg": "fehlt",
+                "beleg": schwere,
                 "art": art,
                 "aussage": satz,
                 "fehlt": fehlt,
@@ -299,13 +305,19 @@ def mit_belegen(daten, projekt, antwort):
     sitzung = str(daten.get("session_id", "ohne-sitzung"))
     stand_pfad = os.path.join(projekt, ".polier", "abnahme_stand.json")
     stand = lade_stand(stand_pfad)
-    if sitzung in stand.get("belege", []):
-        kurz = "; ".join(f"{art} ({fehlt})" for art, _, fehlt in funde)
+    # Ein veralteter Beleg kann auch ein Lauf sein, den das Protokoll nicht zeigt: Er steht nur im Bautagebuch.
+    # Fehlt der Beleg ganz, erfährt es der Mensch. Claude muss nur nachliefern, wenn POLIER_BELEGE=sperren
+    # gesetzt ist, und dann einmal je Sitzung: In 2.771 echten Schlussnachrichten war kein Fund eine Erfindung.
+    harte = [f for f in funde if f[3] == belege.FEHLT]
+    if not harte:
+        return antwort
+    if strenge != "sperren" or sitzung in stand.get("belege", []):
+        kurz = "; ".join(f"{art} ({fehlt})" for art, _, fehlt, _ in harte)
         text = f"{(antwort or {}).get('systemMessage', '')} Polier: Aussage ohne Beleg: {kurz}.".strip()
         return {"systemMessage": text}
     stand.setdefault("belege", []).append(sitzung)
     speichere_stand(stand_pfad, stand)
-    liste = "\n".join(f'- {art}: "{satz}" ({fehlt})' for art, satz, fehlt in funde)
+    liste = "\n".join(f'- {art}: "{satz}" ({fehlt})' for art, satz, fehlt, _ in harte)
     return {
         "decision": "block",
         "reason": f"Polier-Belege: Für diese Aussagen gibt es keinen Beleg:\n{liste}\n\nFühre den passenden "
