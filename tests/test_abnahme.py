@@ -1,0 +1,146 @@
+"""Prüft den Abnahme-Stop-Hook: Kriterien lesen, rot blockiert, Zähler, Fingerabdruck, Gutachten."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+WURZEL = Path(__file__).resolve().parent.parent
+HOOK = WURZEL / "hooks" / "abnahme_stop.py"
+VORLAGE = WURZEL / "skills" / "grundriss" / "vorlagen" / "abnahme.yaml"
+sys.path.insert(0, str(WURZEL / "hooks"))
+
+from abnahme_stop import MAX_VERSUCHE, Unlesbar, lies_kriterien  # noqa: E402
+
+GRUEN = "kriterien:\n  - name: Tests\n    befehl: exit 0\n"
+ROT = "kriterien:\n  - name: Tests\n    befehl: echo kaputt && exit 1\n"
+
+
+class Kriterien(unittest.TestCase):
+    def test_vorlage_ist_lesbar(self):
+        kriterien = lies_kriterien(VORLAGE.read_text(encoding="utf-8"))
+        self.assertEqual([k["name"] for k in kriterien], ["Tests", "Lint", "Build"])
+        self.assertEqual(kriterien[2]["timeout"], 600)
+        self.assertEqual(kriterien[0]["timeout"], 300)
+
+    def test_anfuehrungszeichen_und_kommentare(self):
+        text = "# Kopf\nkriterien:\n  - name: \"Unit\"  # Kommentar\n    befehl: 'pytest -q'\n"
+        self.assertEqual(lies_kriterien(text), [{"name": "Unit", "befehl": "pytest -q", "timeout": 300}])
+
+    def test_name_faellt_auf_befehl_zurueck(self):
+        self.assertEqual(lies_kriterien("kriterien:\n  - befehl: make test\n")[0]["name"], "make test")
+
+    def test_kaputte_dateien(self):
+        for text in (
+            "kriterien:\n  befehl: x\n",
+            "kriterien:\n  - name: ohne Befehl\n",
+            "- befehl: x\n  timeout: lang\n",
+        ):
+            with self.subTest(text=text), self.assertRaises(Unlesbar):
+                lies_kriterien(text)
+
+
+class StopHook(unittest.TestCase):
+    def setUp(self):
+        self._ordner = tempfile.TemporaryDirectory()
+        self.addCleanup(self._ordner.cleanup)
+        self.projekt = Path(self._ordner.name)
+        (self.projekt / ".polier").mkdir()
+
+    def git_init(self):
+        for befehl in (
+            ["init", "-q"],
+            ["config", "user.email", "max.mustermann@example.com"],
+            ["config", "user.name", "Max Mustermann"],
+        ):
+            subprocess.run(["git", *befehl], cwd=self.projekt, check=True, capture_output=True)
+        (self.projekt / ".gitignore").write_text(".polier/bautagebuch.jsonl\n", encoding="utf-8")
+
+    def commit(self):
+        subprocess.run(["git", "add", "-A"], cwd=self.projekt, check=True, capture_output=True)
+        subprocess.run(["git", "commit", "-q", "-m", "x"], cwd=self.projekt, check=True, capture_output=True)
+
+    def abnahme(self, text):
+        (self.projekt / ".polier" / "abnahme.yaml").write_text(text, encoding="utf-8")
+
+    def stop(self, sitzung="s1"):
+        umgebung = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.projekt)}
+        eingabe = {"session_id": sitzung, "hook_event_name": "Stop", "stop_hook_active": False}
+        ergebnis = subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=json.dumps(eingabe).encode("utf-8"),
+            capture_output=True,
+            env=umgebung,
+            timeout=60,
+        )
+        self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+        return json.loads(ergebnis.stdout) if ergebnis.stdout.strip() else None
+
+    def test_ohne_abnahme_keine_meldung(self):
+        self.assertIsNone(self.stop())
+
+    def test_gruen_meldet_und_prueft_unveraendert_nicht_noch_mal(self):
+        self.git_init()
+        self.abnahme(GRUEN)
+        self.commit()
+        self.assertIn("grün", self.stop()["systemMessage"])
+        self.assertIsNone(self.stop())  # nichts geändert, auch nicht durch Bautagebuch oder Stand
+        (self.projekt / "neu.txt").write_text("x\n", encoding="utf-8")
+        self.assertIn("grün", self.stop()["systemMessage"])
+
+    def test_rot_blockiert_mit_ausgabe_und_gibt_nach_drei_versuchen_ab(self):
+        self.git_init()
+        self.abnahme(ROT)
+        for versuch in range(1, MAX_VERSUCHE + 1):
+            antwort = self.stop()
+            self.assertEqual(antwort["decision"], "block")
+            self.assertIn(f"Versuch {versuch} von {MAX_VERSUCHE}", antwort["reason"])
+            self.assertIn("kaputt", antwort["reason"])
+        antwort = self.stop()
+        self.assertNotIn("decision", antwort)
+        self.assertIn("selbst entscheiden", antwort["systemMessage"])
+        self.assertEqual(self.stop(sitzung="s2")["decision"], "block")  # neue Sitzung zählt neu
+
+    def test_gruen_setzt_zaehler_zurueck(self):
+        self.git_init()
+        self.abnahme(ROT)
+        self.stop()
+        self.abnahme(GRUEN)
+        self.assertIn("grün", self.stop()["systemMessage"])
+        self.abnahme(ROT)
+        self.assertIn("Versuch 1 von", self.stop()["reason"])
+
+    def test_kaputte_abnahme_blockiert(self):
+        self.abnahme("kriterien:\n  befehl ohne Liste\n")
+        antwort = self.stop()
+        self.assertEqual(antwort["decision"], "block")
+        self.assertIn("abnahme.yaml", antwort["reason"])
+
+    def test_ohne_git_wird_jedes_mal_geprueft(self):
+        self.abnahme(GRUEN)
+        self.assertIn("grün", self.stop()["systemMessage"])
+        self.assertIn("grün", self.stop()["systemMessage"])
+
+    def test_grosse_aenderung_verlangt_einmal_ein_gutachten(self):
+        self.git_init()
+        self.abnahme(GRUEN)
+        self.commit()
+        (self.projekt / "gross.py").write_text("x = 1\n" * 200, encoding="utf-8")
+        antwort = self.stop()
+        self.assertEqual(antwort["decision"], "block")
+        self.assertIn("gutachter", antwort["reason"])
+        (self.projekt / "gross.py").write_text("x = 2\n" * 200, encoding="utf-8")
+        self.assertIn("grün", self.stop()["systemMessage"])  # pro Sitzung nur einmal
+
+    def test_bautagebuch_protokolliert(self):
+        self.abnahme(ROT)
+        self.stop()
+        eintrag = json.loads((self.projekt / ".polier" / "bautagebuch.jsonl").read_text(encoding="utf-8"))
+        self.assertEqual((eintrag["abnahme"], eintrag["rot"]), ("rot", ["Tests"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

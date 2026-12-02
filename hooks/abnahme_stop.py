@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Polier-Abnahme: Stop-Hook, der Claude erst "fertig" sagen lässt, wenn die Kriterien grün sind.
+
+Liest .polier/abnahme.yaml im Projekt, führt jeden Befehl aus und blockiert das Beenden, solange einer rot ist.
+Nach drei roten Versuchen in einer Sitzung gibt er an den Menschen ab, statt Claude im Kreis laufen zu lassen.
+Bei großen Änderungen verlangt er einmal pro Sitzung ein Gutachten des Subagenten "gutachter".
+Nur Python-Standardbibliothek.
+"""
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+
+from bauaufsicht import ins_bautagebuch
+
+MAX_VERSUCHE = 3
+STANDARD_TIMEOUT = 300
+GROSSE_AENDERUNG = 150  # geänderte Zeilen, ab denen der Gutachter einmal prüfen soll
+AUSGABE_ZEILEN = 25
+# Polier schreibt diese Dateien selbst; sie dürfen den Arbeitsstand nicht verändern
+OHNE_PROTOKOLL = (".", ":(exclude).polier/abnahme_stand.json", ":(exclude).polier/bautagebuch.jsonl")
+
+
+class Unlesbar(ValueError):
+    pass
+
+
+def lies_kriterien(text):
+    """Liest die einfache YAML-Form aus der Vorlage: eine Liste "kriterien" mit name, befehl, timeout."""
+    kriterien, aktuell = [], None
+    for nummer, zeile in enumerate(text.splitlines(), 1):
+        inhalt = zeile.split(" #", 1)[0].rstrip()
+        if not inhalt.strip() or inhalt.lstrip().startswith("#") or inhalt.strip() == "kriterien:":
+            continue
+        eintrag = inhalt.strip()
+        if eintrag.startswith("- "):
+            aktuell = {}
+            kriterien.append(aktuell)
+            eintrag = eintrag[2:].strip()
+        if aktuell is None or ":" not in eintrag:
+            raise Unlesbar(f"Zeile {nummer} passt nicht zum Format: {zeile.strip()}")
+        schluessel, wert = (t.strip() for t in eintrag.split(":", 1))
+        if len(wert) >= 2 and wert[0] == wert[-1] and wert[0] in "'\"":
+            wert = wert[1:-1]
+        aktuell[schluessel] = wert
+    for k in kriterien:
+        if not k.get("befehl"):
+            raise Unlesbar(f"Kriterium {k.get('name', '?')} hat keinen befehl")
+        k.setdefault("name", k["befehl"])
+        try:
+            k["timeout"] = int(k.get("timeout", STANDARD_TIMEOUT))
+        except ValueError as fehler:
+            raise Unlesbar(f"timeout von {k['name']} ist keine Zahl") from fehler
+    return kriterien
+
+
+def _git(projekt, *args):
+    try:
+        r = subprocess.run(["git", *args], cwd=projekt, capture_output=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def fingerabdruck(projekt):
+    """Hash über den Arbeitsstand; None außerhalb von git (dann wird jedes Mal geprüft)."""
+    status = _git(projekt, "status", "--porcelain=v1", "-z", "--", *OHNE_PROTOKOLL)
+    if status is None:
+        return None
+    h = hashlib.sha256(status)
+    h.update(_git(projekt, "diff", "HEAD", "--no-color", "--no-ext-diff", "--", *OHNE_PROTOKOLL) or b"")
+    neue = _git(projekt, "ls-files", "--others", "--exclude-standard", "-z", "--", *OHNE_PROTOKOLL) or b""
+    for name in neue.split(b"\0"):
+        try:
+            info = os.stat(os.path.join(projekt, name.decode("utf-8", "replace")))
+            h.update(name + str((info.st_size, info.st_mtime_ns)).encode())
+        except (OSError, ValueError):
+            pass
+    return h.hexdigest()
+
+
+def geaenderte_zeilen(projekt):
+    zahlen = (_git(projekt, "diff", "HEAD", "--numstat") or b"").decode("utf-8", "replace")
+    summe = sum(int(t) for zeile in zahlen.splitlines() for t in zeile.split("\t")[:2] if t.isdigit())
+    neue = _git(projekt, "ls-files", "--others", "--exclude-standard", "-z", "--", *OHNE_PROTOKOLL) or b""
+    for name in [n for n in neue.split(b"\0") if n][:200]:
+        try:
+            with open(os.path.join(projekt, name.decode("utf-8", "replace")), "rb") as f:
+                summe += f.read(1024 * 1024).count(b"\n")
+        except OSError:
+            pass
+    return summe
+
+
+def pruefe(kriterium, projekt):
+    """Führt ein Kriterium aus. Gibt (grün?, letzte Ausgabezeilen) zurück."""
+    try:
+        # Der Befehl stammt aus der abnahme.yaml des Projekts, wie ein npm-Skript; deshalb über die Shell.
+        r = subprocess.run(
+            kriterium["befehl"], shell=True, cwd=projekt, capture_output=True, timeout=kriterium["timeout"]
+        )
+    except subprocess.TimeoutExpired:
+        return False, f"nach {kriterium['timeout']} Sekunden abgebrochen"
+    except OSError as fehler:
+        return False, str(fehler)
+    ausgabe = (r.stdout + r.stderr).decode("utf-8", "replace").strip().splitlines()
+    return r.returncode == 0, "\n".join(ausgabe[-AUSGABE_ZEILEN:])
+
+
+def lade_stand(pfad):
+    try:
+        with open(pfad, encoding="utf-8") as f:
+            stand = json.load(f)
+        return stand if isinstance(stand, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def speichere_stand(pfad, stand):
+    stand["rot"] = dict(list(stand.get("rot", {}).items())[-20:])
+    stand["gutachten"] = stand.get("gutachten", [])[-20:]
+    try:
+        with open(pfad, "w", encoding="utf-8") as f:
+            json.dump(stand, f)
+    except OSError:
+        pass  # ohne Stand zählt der Hook nur nicht mit, er prüft trotzdem
+
+
+def entscheide(daten, projekt):
+    """Gibt die Hook-Antwort als dict zurück, oder None, wenn Claude ohne Meldung aufhören darf."""
+    ordner = os.path.join(projekt, ".polier")
+    try:
+        with open(os.path.join(ordner, "abnahme.yaml"), encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return None  # kein Grundriss mit Abnahme in diesem Projekt
+    sitzung = str(daten.get("session_id", "ohne-sitzung"))
+    stand_pfad = os.path.join(ordner, "abnahme_stand.json")
+    stand = lade_stand(stand_pfad)
+    fp = fingerabdruck(projekt)
+    if fp and fp == stand.get("gruen"):
+        return None
+
+    try:
+        kriterien = lies_kriterien(text)
+        ergebnisse = [(k, *pruefe(k, projekt)) for k in kriterien]
+        rot = [(k, ausgabe) for k, gruen, ausgabe in ergebnisse if not gruen]
+    except Unlesbar as fehler:
+        kriterien, rot = [], [({"name": ".polier/abnahme.yaml"}, str(fehler))]
+    ins_bautagebuch(
+        {
+            "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "abnahme": "rot" if rot else "gruen",
+            "rot": [k["name"] for k, _ in rot],
+            "kriterien": len(kriterien),
+        },
+        projekt,
+    )
+
+    if rot:
+        versuch = stand.setdefault("rot", {}).get(sitzung, 0) + 1
+        stand["rot"][sitzung] = versuch
+        speichere_stand(stand_pfad, stand)
+        liste = "\n\n".join(f"- {k['name']}:\n{ausgabe}" for k, ausgabe in rot)
+        if versuch > MAX_VERSUCHE:
+            return {
+                "systemMessage": f"Polier-Abnahme ist nach {MAX_VERSUCHE} Versuchen noch rot "
+                f"({', '.join(k['name'] for k, _ in rot)}). Bitte selbst entscheiden, wie es weitergeht."
+            }
+        return {
+            "decision": "block",
+            "reason": f"Polier-Abnahme rot (Versuch {versuch} von {MAX_VERSUCHE}). Diese Kriterien aus "
+            f".polier/abnahme.yaml sind nicht erfüllt:\n\n{liste}\n\nBehebe die Ursache und melde erst danach, "
+            "dass die Aufgabe fertig ist. Ändere die Kriterien nicht, um sie grün zu bekommen.",
+        }
+
+    stand["gruen"] = fp
+    stand.setdefault("rot", {})[sitzung] = 0
+    gutachten = stand.setdefault("gutachten", [])
+    if fp and sitzung not in gutachten and geaenderte_zeilen(projekt) >= GROSSE_AENDERUNG:
+        gutachten.append(sitzung)
+        speichere_stand(stand_pfad, stand)
+        return {
+            "decision": "block",
+            "reason": "Polier-Abnahme grün. Die Änderung ist groß, deshalb vor der Fertigmeldung einmal den "
+            "Subagenten 'gutachter' starten. Gib ihm nur den Auftrag, die aktuelle Änderung gegen "
+            ".polier/grundriss.md zu prüfen, keine Zusammenfassung des Gesprächs. Behebe, was er als Fehler meldet.",
+        }
+    speichere_stand(stand_pfad, stand)
+    return {"systemMessage": f"Polier-Abnahme grün: {len(kriterien)} von {len(kriterien)} Kriterien erfüllt."}
+
+
+def main():
+    try:
+        daten = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+        if not isinstance(daten, dict):
+            raise ValueError
+    except ValueError:
+        sys.exit(0)  # ohne lesbare Eingabe lieber Claude aufhören lassen als endlos blockieren
+    projekt = os.environ.get("CLAUDE_PROJECT_DIR") or daten.get("cwd") or os.getcwd()
+    antwort = entscheide(daten, projekt)
+    if antwort:
+        print(json.dumps(antwort))  # ASCII-JSON, egal welche Konsole
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()
