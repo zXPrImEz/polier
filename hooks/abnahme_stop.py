@@ -19,9 +19,15 @@ from bauaufsicht import ins_bautagebuch
 MAX_VERSUCHE = 3
 STANDARD_TIMEOUT = 300
 GROSSE_AENDERUNG = 150  # geänderte Zeilen, ab denen der Gutachter einmal prüfen soll
+KOLONNE_MAX_SEKUNDEN = 2 * 3600  # eine vergessene Kolonne-Markierung schaltet die Abnahme nicht dauerhaft ab
 AUSGABE_ZEILEN = 25
 # Polier schreibt diese Dateien selbst; sie dürfen den Arbeitsstand nicht verändern
-OHNE_PROTOKOLL = (".", ":(exclude).polier/abnahme_stand.json", ":(exclude).polier/bautagebuch.jsonl")
+OHNE_PROTOKOLL = (
+    ".",
+    ":(exclude).polier/abnahme_stand.json",
+    ":(exclude).polier/bautagebuch.jsonl",
+    ":(exclude).polier/kolonne.laeuft",
+)
 
 
 class Unlesbar(ValueError):
@@ -129,6 +135,13 @@ def speichere_stand(pfad, stand):
         pass  # ohne Stand zählt der Hook nur nicht mit, er prüft trotzdem
 
 
+def kolonne_laeuft(ordner):
+    try:
+        return time.time() - os.path.getmtime(os.path.join(ordner, "kolonne.laeuft")) < KOLONNE_MAX_SEKUNDEN
+    except OSError:
+        return False
+
+
 def entscheide(daten, projekt):
     """Gibt die Hook-Antwort als dict zurück, oder None, wenn Claude ohne Meldung aufhören darf."""
     ordner = os.path.join(projekt, ".polier")
@@ -137,6 +150,8 @@ def entscheide(daten, projekt):
             text = f.read()
     except OSError:
         return None  # kein Grundriss mit Abnahme in diesem Projekt
+    if kolonne_laeuft(ordner):
+        return None  # die Lose sind noch nicht zusammengeführt; die Kolonne prüft danach selbst
     sitzung = str(daten.get("session_id", "ohne-sitzung"))
     stand_pfad = os.path.join(ordner, "abnahme_stand.json")
     stand = lade_stand(stand_pfad)

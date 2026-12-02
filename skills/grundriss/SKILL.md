@@ -29,7 +29,7 @@ Du klärst eine Idee, bevor gebaut wird, und hältst das Ergebnis in zwei Dateie
    - Nur das einfache Format der Vorlage: `name`, `befehl`, optional `timeout`.
    - Trage die Kriterien auch in die Tabelle "Abnahme" im Grundriss ein.
 
-5. **Protokolldateien ignorieren.** Ergänze `.gitignore` um `.polier/bautagebuch.jsonl` und `.polier/abnahme_stand.json`. Grundriss und Abnahme gehören ins Repo.
+5. **Protokolldateien ignorieren.** Ergänze `.gitignore` um `.polier/bautagebuch.jsonl`, `.polier/abnahme_stand.json` und `.polier/kolonne.laeuft`. Grundriss und Abnahme gehören ins Repo.
 
 6. **Bestätigen lassen.** Zeig eine kurze Zusammenfassung: Ziel in einem Satz, die Abläufe, die Regeln, die Abnahmebefehle. Frag, ob gebaut werden soll. Bau erst nach einem Ja.
 
