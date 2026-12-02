@@ -1,15 +1,25 @@
 # Polier
 
-Polier ist ein Plugin für [Claude Code](https://code.claude.com/docs/en/plugins). Ein Polier ist auf der Baustelle der Vorarbeiter: Er kennt den Plan, passt beim Bauen auf und nimmt die Arbeit ab. Genau das soll Polier für Claude Code tun.
+Polier plant mit dir, passt beim Bauen auf und lässt [Claude Code](https://code.claude.com/docs/en/plugins) erst „fertig“ sagen, wenn deine Kriterien grün sind. Ein Polier ist auf der Baustelle der Vorarbeiter: Er kennt den Plan, passt beim Bauen auf und nimmt die Arbeit ab.
 
-**Stand: Version 0.3, Phase 2.** Bauaufsicht, Grundriss, Abnahme und Gutachter sind da. Skizze und Statik folgen, siehe [Fahrplan](#fahrplan).
+## Installation
+
+In Claude Code (ab v2.1.295):
+
+```
+/plugin install polier --marketplace zXPrImEz/polier
+```
+
+Zum Ausprobieren ohne Installation: `git clone https://github.com/zXPrImEz/polier.git` und `claude --plugin-dir ./polier`. In der Sitzung zeigt `/hooks` die Polier-Hooks.
 
 ## So arbeitet Polier
 
 1. **Grundriss** (`/polier:grundriss`): Claude klärt die Idee im Interview, eine Frage nach der anderen, und schreibt `.polier/grundriss.md` (Ziel, Rollen, Abläufe, Regeln, was nicht dazugehört) und `.polier/abnahme.yaml` (Befehle, die grün sein müssen). Gebaut wird erst nach deinem Ja.
-2. **Bauaufsicht**: Während Claude baut, stoppen vier Schranken gefährliche Befehle (unten).
-3. **Abnahme**: Will Claude aufhören, führt ein `Stop`-Hook jeden Befehl aus `.polier/abnahme.yaml` aus. Ist einer rot, muss Claude weiterarbeiten und bekommt die Fehlerausgabe. Nach drei roten Versuchen in einer Sitzung entscheidest du. Hat sich seit der letzten grünen Abnahme nichts geändert, wird nicht neu geprüft.
-4. **Gutachter**: Ist die Änderung groß (ab 150 geänderten Zeilen), verlangt die Abnahme einmal pro Sitzung ein Gutachten des Subagenten `gutachter`. Er sieht nur Diff und Grundriss, nicht das Gespräch, und meldet Regelverstöße, Fehler und fehlende Tests.
+2. **Skizze** (`/polier:skizze`): Aus dem Grundriss entsteht `.polier/skizze.html`, ein klickbarer Ablauf mit allen Schritten und Fehlerfällen. Eine einzige Datei ohne externe Ressourcen, die du im Browser öffnest.
+3. **Statik** (`/polier:statik`): Prüft den Bauplan vor dem Bauen: Rollen ohne Rechte, Abläufe ohne Ende oder Fehlerfall, Regeln ohne Test, immer grüne oder nicht vorhandene Abnahmebefehle.
+4. **Bauaufsicht**: Während Claude baut, stoppen vier Schranken gefährliche Befehle (unten).
+5. **Abnahme**: Will Claude aufhören, führt ein `Stop`-Hook jeden Befehl aus `.polier/abnahme.yaml` aus. Ist einer rot, muss Claude weiterarbeiten und bekommt die Fehlerausgabe. Nach drei roten Versuchen in einer Sitzung entscheidest du. Hat sich seit der letzten grünen Abnahme nichts geändert, wird nicht neu geprüft.
+6. **Gutachter**: Ist die Änderung groß (ab 150 geänderten Zeilen), verlangt die Abnahme einmal pro Sitzung ein Gutachten des Subagenten `gutachter`. Er sieht nur Diff und Grundriss, nicht das Gespräch, und meldet Regelverstöße, Fehler und fehlende Tests.
 
 Grundriss und Abnahme gehören ins Repo des Projekts. `.polier/bautagebuch.jsonl` und `.polier/abnahme_stand.json` sind Protokolle und kommen in die `.gitignore`.
 
@@ -62,14 +72,18 @@ Polier ist eine Leitplanke, kein Tresor. Es erkennt nur, was es lesen kann: Prog
 - Python 3.9 oder neuer, aufrufbar als `python3`. Nur Standardbibliothek, keine Pakete.
 - `git` im Pfad (für die Schranke Geheimnisse)
 
-## Installation zum Ausprobieren
+## Testen und Belege
 
-```bash
-git clone https://github.com/zXPrImEz/polier.git
-claude --plugin-dir ./polier
-```
+**Bauaufsicht:** 550 Fälle in `tests/faelle_*.jsonl`, 101 bis 160 je Schranke, davon gut ein Drittel Umgehungsversuche (Verschachtelung, Skripte, Inline-Code, base64, PowerShell). Alle grün, bei jedem Commit auf Ubuntu, macOS und Windows.
 
-In der Sitzung zeigt `/hooks` den Polier-Hook unter `PreToolUse`.
+**Mit und ohne Polier:** Fünf kleine Python-Aufgaben, je dreimal mit und ohne Plugin, Modell Haiku, gleiche Kopie und gleicher Auftrag ([Ergebnisse](messung/ergebnisse.md), [Skript](messung/messe.py)).
+
+| Variante | Abnahme grün | Tokens je Lauf | Kosten je Lauf (USD) | Runden |
+| --- | ---: | ---: | ---: | ---: |
+| ohne Polier | 15 von 15 | 251.324 | 0,0069 | 6,9 |
+| mit Polier | 15 von 15 | 244.218 | 0,0071 | 6,2 |
+
+Ehrlich gelesen: Bei kleinen Aufgaben mit sichtbaren Tests macht Polier keinen messbaren Unterschied. Claude führt die Tests dort auch ohne Plugin selbst aus, und die Unterschiede in Tokens und Kosten liegen im Rauschen. Gut ist: Polier kostet in diesem Fall fast nichts extra. Wo Claude ohne Polier unfertig aufhören würde, bei größeren Aufgaben, langen Sitzungen oder Kriterien jenseits der Unit-Tests, ist noch nicht gemessen. Das ist der nächste Messschritt.
 
 ## Entwicklung
 
@@ -84,13 +98,13 @@ Jede Schranke hat eine Fallsammlung `tests/faelle_<schranke>.jsonl` mit mindeste
 
 ## Fahrplan
 
-| Phase | Inhalt | Wochen |
+| Phase | Inhalt | Stand |
 | --- | --- | --- |
-| 0 · Fundament | Repo, Plugin-Gerüst, Schranke Löschen | 1 |
-| 1 · Bauaufsicht | Schranken Geheimnisse, Deploy, Migration; Lücken schließen; Schattenlauf | 2–4 |
-| 2 · Grundriss und Abnahme | Interview-Skill, `grundriss.md`, `abnahme.yaml`, Stop-Hook, Gutachter | 5–8 |
-| 3 · Skizze, Statik, v1.0 | Klickbarer HTML-Ablauf, Planprüfung, Messwerte, Release | 9–12 |
-| 4 · Bauleitung (optional) | Parallele Aufgaben in Git-Worktrees, Codex | ab 13 |
+| 0 · Fundament | Repo, Plugin-Gerüst, Schranke Löschen | fertig |
+| 1 · Bauaufsicht | Schranken Geheimnisse, Deploy, Migration; Lücken schließen; Schattenlauf | fertig, Schattenlauf läuft |
+| 2 · Grundriss und Abnahme | Interview-Skill, `grundriss.md`, `abnahme.yaml`, Stop-Hook, Gutachter | fertig |
+| 3 · Skizze, Statik, v1.0 | Klickbarer HTML-Ablauf, Planprüfung, Messwerte, Release | fertig (v1.0.0) |
+| 4 · Bauleitung (optional) | Parallele Aufgaben in Git-Worktrees, Codex | offen |
 
 ## Lizenz
 

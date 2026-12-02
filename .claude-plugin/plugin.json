@@ -1,6 +1,15 @@
 {
   "name": "polier",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "Bauplan, Bauaufsicht und Abnahme für Claude Code: stoppt gefährliche Befehle per Hook, bevor sie laufen.",
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "author": {
+    "name": "zXPrImEz",
+    "url": "https://github.com/zXPrImEz"
+  },
+  "homepage": "https://github.com/zXPrImEz/polier",
+  "repository": "https://github.com/zXPrImEz/polier",
+  "network": {
+    "hosts": []
+  }
 }
