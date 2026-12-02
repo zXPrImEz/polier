@@ -1,6 +1,6 @@
 ---
 name: grundriss
-description: Klärt eine Projekt- oder Feature-Idee im Interview und schreibt den Bauplan .polier/grundriss.md mit Rollen, Abläufen, Regeln und prüfbaren Abnahmekriterien in .polier/abnahme.yaml. Nutzen, wenn jemand etwas Neues bauen will und noch kein Grundriss existiert, oder bei /polier:grundriss.
+description: Klärt eine Projekt- oder Feature-Idee im Interview und schreibt Bauplan und prüfbare Abnahmekriterien nach .polier/. Nutzen, bevor etwas Neues gebaut wird.
 ---
 
 # Grundriss
@@ -23,15 +23,15 @@ Du klärst eine Idee, bevor gebaut wird, und hältst das Ergebnis in zwei Dateie
 
 3. **Grundriss schreiben.** Fülle `vorlagen/grundriss.md` aus diesem Skill-Ordner aus und speichere das Ergebnis als `.polier/grundriss.md` im Projekt. Konkrete Wörter statt Floskeln. Nur, was die Person gesagt oder bestätigt hat. Lösche Abschnitte der Vorlage, zu denen es nichts gibt, statt Platzhalter stehen zu lassen.
 
-4. **Abnahme schreiben.** Lege `.polier/abnahme.yaml` nach `vorlagen/abnahme.yaml` an:
+4. **Abnahme schreiben.** Lege zuerst die leere Datei `.polier/grundriss.entwurf` an. Solange sie existiert, wartet der Abnahme-Hook, denn vor dem Ja der Person ist noch nichts gebaut. Lege dann `.polier/abnahme.yaml` nach `vorlagen/abnahme.yaml` an:
    - Nur Befehle, die es im Projekt gibt oder die du im selben Zug einrichtest (z. B. ein Testskript).
    - Jede Regel und jeder Ablauf aus dem Grundriss braucht mindestens einen Test, auf den ein Kriterium zeigt. Fehlt der Test noch, gehört "Test für ... schreiben" zur Aufgabe. Ein Kriterium, das immer grün ist, ist keins.
    - Nur das einfache Format der Vorlage: `name`, `befehl`, optional `timeout`.
    - Trage die Kriterien auch in die Tabelle "Abnahme" im Grundriss ein.
 
-5. **Protokolldateien ignorieren.** Ergänze `.gitignore` um `.polier/bautagebuch.jsonl`, `.polier/abnahme_stand.json` und `.polier/kolonne.laeuft`. Grundriss und Abnahme gehören ins Repo.
+5. **Protokolldateien ignorieren.** Ergänze `.gitignore` um `.polier/bautagebuch.jsonl`, `.polier/abnahme_stand.json`, `.polier/kolonne.laeuft` und `.polier/grundriss.entwurf`. Grundriss und Abnahme gehören ins Repo.
 
-6. **Bestätigen lassen.** Zeig eine kurze Zusammenfassung: Ziel in einem Satz, die Abläufe, die Regeln, die Abnahmebefehle. Frag, ob gebaut werden soll. Bau erst nach einem Ja.
+6. **Bestätigen lassen.** Zeig eine kurze Zusammenfassung: Ziel in einem Satz, die Abläufe, die Regeln, die Abnahmebefehle. Frag, ob gebaut werden soll. Bau erst nach einem Ja. Lösch dann als Erstes `.polier/grundriss.entwurf`, damit die Abnahme wieder greift.
 
 ## Regeln
 

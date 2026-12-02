@@ -10,6 +10,7 @@ Nur Python-Standardbibliothek.
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -19,14 +20,18 @@ from bauaufsicht import ins_bautagebuch
 MAX_VERSUCHE = 3
 STANDARD_TIMEOUT = 300
 GROSSE_AENDERUNG = 150  # geänderte Zeilen, ab denen der Gutachter einmal prüfen soll
-KOLONNE_MAX_SEKUNDEN = 2 * 3600  # eine vergessene Kolonne-Markierung schaltet die Abnahme nicht dauerhaft ab
+PAUSEN = ("grundriss.entwurf", "kolonne.laeuft")
+PAUSE_MAX_SEKUNDEN = 2 * 3600  # eine vergessene Markierung schaltet die Abnahme nicht dauerhaft ab
 AUSGABE_ZEILEN = 25
+MAX_ZEICHEN = 6000  # Obergrenze für die Fehlerausgabe an Claude, rund 1.500 Tokens
+KURZ_ZEILEN = 8
 # Polier schreibt diese Dateien selbst; sie dürfen den Arbeitsstand nicht verändern
 OHNE_PROTOKOLL = (
     ".",
     ":(exclude).polier/abnahme_stand.json",
     ":(exclude).polier/bautagebuch.jsonl",
     ":(exclude).polier/kolonne.laeuft",
+    ":(exclude).polier/grundriss.entwurf",
 )
 
 
@@ -116,6 +121,27 @@ def pruefe(kriterium, projekt):
     return r.returncode == 0, "\n".join(ausgabe[-AUSGABE_ZEILEN:])
 
 
+def fasse_zusammen(rot):
+    """Fehlerausgaben für Claude, so knapp wie ohne Informationsverlust möglich.
+
+    Gleiche Ausgaben erscheinen einmal mit allen betroffenen Kriterien. Wird es trotzdem zu lang, bleiben je
+    Kriterium die letzten Zeilen, denn dort steht der Fehler; den Rest kann Claude mit dem Befehl selbst holen.
+    """
+    gruppen = {}
+    for k, ausgabe in rot:
+        gruppen.setdefault(re.sub(r"\bin \d+\.\d+s\b", "in Xs", ausgabe), []).append(k["name"])
+    text = "\n\n".join(f"- {', '.join(namen)}:\n{ausgabe}" for ausgabe, namen in gruppen.items())
+    if len(text) <= MAX_ZEICHEN:
+        return text
+    kurz = "\n\n".join(
+        f"- {', '.join(namen)}:\n" + "\n".join(ausgabe.splitlines()[-KURZ_ZEILEN:])
+        for ausgabe, namen in gruppen.items()
+    )
+    return (
+        kurz[:MAX_ZEICHEN] + "\n\n(gekürzt: für die volle Ausgabe den Befehl aus .polier/abnahme.yaml selbst ausführen)"
+    )
+
+
 def lade_stand(pfad):
     try:
         with open(pfad, encoding="utf-8") as f:
@@ -135,11 +161,19 @@ def speichere_stand(pfad, stand):
         pass  # ohne Stand zählt der Hook nur nicht mit, er prüft trotzdem
 
 
-def kolonne_laeuft(ordner):
-    try:
-        return time.time() - os.path.getmtime(os.path.join(ordner, "kolonne.laeuft")) < KOLONNE_MAX_SEKUNDEN
-    except OSError:
-        return False
+def pausiert(ordner):
+    """True, solange eine frische Markierung sagt, dass gerade nicht abgenommen werden kann.
+
+    grundriss.entwurf: der Bauplan wartet noch auf das Ja der Person, gebaut wurde noch nichts.
+    kolonne.laeuft:    die Lose sind noch nicht zusammengeführt, die Kolonne prüft danach selbst.
+    """
+    for name in PAUSEN:
+        try:
+            if time.time() - os.path.getmtime(os.path.join(ordner, name)) < PAUSE_MAX_SEKUNDEN:
+                return True
+        except OSError:
+            pass
+    return False
 
 
 def entscheide(daten, projekt):
@@ -150,8 +184,8 @@ def entscheide(daten, projekt):
             text = f.read()
     except OSError:
         return None  # kein Grundriss mit Abnahme in diesem Projekt
-    if kolonne_laeuft(ordner):
-        return None  # die Lose sind noch nicht zusammengeführt; die Kolonne prüft danach selbst
+    if pausiert(ordner):
+        return None
     sitzung = str(daten.get("session_id", "ohne-sitzung"))
     stand_pfad = os.path.join(ordner, "abnahme_stand.json")
     stand = lade_stand(stand_pfad)
@@ -179,7 +213,7 @@ def entscheide(daten, projekt):
         versuch = stand.setdefault("rot", {}).get(sitzung, 0) + 1
         stand["rot"][sitzung] = versuch
         speichere_stand(stand_pfad, stand)
-        liste = "\n\n".join(f"- {k['name']}:\n{ausgabe}" for k, ausgabe in rot)
+        liste = fasse_zusammen(rot)
         if versuch > MAX_VERSUCHE:
             return {
                 "systemMessage": f"Polier-Abnahme ist nach {MAX_VERSUCHE} Versuchen noch rot "
