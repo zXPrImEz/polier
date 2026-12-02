@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Misst dieselben Aufgaben mit und ohne Polier und schreibt messung/ergebnisse.md.
+"""Misst dieselben Aufgaben mit und ohne Polier und schreibt messung/ergebnisse*.md.
 
-Jede Aufgabe in messung/aufgaben/<name>/ hat aufgabe.txt (der Auftrag an Claude), Code, versteckte Tests und
-abnahme.yaml. Beide Läufe bekommen dieselbe Kopie, denselben Auftrag und dasselbe Modell; der einzige
-Unterschied ist --plugin-dir. Danach prüft das Skript selbst, ob die Abnahme grün ist.
+Jede Aufgabe in messung/aufgaben/<name>/ hat aufgabe.txt (der Auftrag an Claude), Code, Tests und abnahme.yaml.
+Beide Varianten bekommen dieselbe Kopie, denselben Auftrag und dasselbe Modell; der einzige Unterschied ist
+--plugin-dir. Danach prüft das Skript selbst, ob die Abnahme grün ist.
 
-Aufruf: python messung/messe.py [--modell haiku] [--aufgabe slug]
-Kostet echte Tokens: jede Aufgabe läuft zweimal.
+Ist sie rot, spielt das Skript den Menschen: Es meldet die Fehlerausgabe in derselben Sitzung zurück, höchstens
+zweimal. Diese Korrekturrunden und ihre Tokens zählen mit.
+
+--versteckt  legt die Tests nach .polier/pruefung/, wo Claude sie nicht von selbst sucht. Das stellt Kriterien
+             nach, die Claude ohne Polier nicht prüft (Lint, Build, Randfälle).
+
+Aufruf: python messung/messe.py [--versteckt] [--modell haiku] [--aufgabe slug] [--laeufe 3]
+Kostet echte Tokens und legt je Lauf eine Sitzung in der Claude-Code-Historie an.
 """
 
 import argparse
@@ -26,6 +32,8 @@ from abnahme_stop import lies_kriterien, pruefe  # noqa: E402
 
 WERKZEUGE = "Bash,Read,Edit,Write,Glob,Grep"
 TIMEOUT = 900
+MAX_KORREKTUREN = 2
+TOKENFELDER = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 # Globale Anweisungen der messenden Person (z. B. Tageslog, Vault, Repo anlegen) dürfen nicht nach außen wirken
 ABSCHOTTUNG = (
     "Dies ist ein automatischer Messlauf in einem Wegwerf-Ordner. Erledige nur den Auftrag im Arbeitsordner. "
@@ -38,10 +46,15 @@ def git(ordner, *args):
     subprocess.run(["git", *args], cwd=ordner, check=True, capture_output=True)
 
 
-def bereite_vor(aufgabe, ziel):
+def bereite_vor(aufgabe, ziel, versteckt):
     shutil.copytree(aufgabe, ziel, ignore=shutil.ignore_patterns("aufgabe.txt", "abnahme.yaml", "__pycache__"))
     (ziel / ".polier").mkdir()
-    shutil.copy(aufgabe / "abnahme.yaml", ziel / ".polier" / "abnahme.yaml")
+    if versteckt:
+        (ziel / "tests").rename(ziel / ".polier" / "pruefung")
+        abnahme = "kriterien:\n  - name: Tests\n    befehl: python -m unittest discover -s .polier/pruefung\n"
+        (ziel / ".polier" / "abnahme.yaml").write_text(abnahme, encoding="utf-8")
+    else:
+        shutil.copy(aufgabe / "abnahme.yaml", ziel / ".polier" / "abnahme.yaml")
     (ziel / ".gitignore").write_text(
         "__pycache__/\n.polier/bautagebuch.jsonl\n.polier/abnahme_stand.json\n", encoding="utf-8"
     )
@@ -52,44 +65,57 @@ def bereite_vor(aufgabe, ziel):
     git(ziel, "commit", "-q", "-m", "Ausgangsstand")
 
 
-def abnahme_gruen(ordner):
+def rote_kriterien(ordner):
+    """Fehlerausgabe je rotem Kriterium, so wie sie auch der Abnahme-Hook zurückgibt."""
     kriterien = lies_kriterien((ordner / ".polier" / "abnahme.yaml").read_text(encoding="utf-8"))
-    return all(pruefe(k, ordner)[0] for k in kriterien)
+    ergebnisse = [(k, *pruefe(k, ordner)) for k in kriterien]
+    return [f"- {k['name']} ({k['befehl']}):\n{ausgabe}" for k, gruen, ausgabe in ergebnisse if not gruen]
 
 
-def laufe(aufgabe, mit_polier, modell):
+def frage(claude, ordner, text, modell, mit_polier, sitzung=None):
+    befehl = [claude, "-p", text, "--output-format", "json", "--model", modell, "--allowedTools", WERKZEUGE]
+    befehl += ["--strict-mcp-config", "--setting-sources", "project", "--append-system-prompt", ABSCHOTTUNG]
+    if mit_polier:
+        befehl += ["--plugin-dir", str(REPO)]
+    if sitzung:
+        befehl += ["--resume", sitzung]
+    try:
+        r = subprocess.run(befehl, cwd=ordner, capture_output=True, timeout=TIMEOUT)
+        return json.loads(r.stdout.decode("utf-8", "replace") or "{}")
+    except (subprocess.TimeoutExpired, ValueError) as fehler:
+        return {"is_error": True, "result": str(fehler)}
+
+
+def laufe(aufgabe, mit_polier, modell, versteckt):
     claude = shutil.which("claude")
     if not claude:
         sys.exit("claude ist nicht im PATH")
     with tempfile.TemporaryDirectory() as tmp:
         ordner = Path(tmp) / aufgabe.name
-        bereite_vor(aufgabe, ordner)
-        befehl = [claude, "-p", (aufgabe / "aufgabe.txt").read_text(encoding="utf-8").strip()]
-        befehl += ["--output-format", "json", "--model", modell, "--allowedTools", WERKZEUGE]
-        befehl += ["--no-session-persistence", "--strict-mcp-config", "--setting-sources", "project"]
-        befehl += ["--append-system-prompt", ABSCHOTTUNG]
-        if mit_polier:
-            befehl += ["--plugin-dir", str(REPO)]
+        bereite_vor(aufgabe, ordner, versteckt)
         start = time.monotonic()
-        try:
-            r = subprocess.run(befehl, cwd=ordner, capture_output=True, timeout=TIMEOUT)
-            antwort = json.loads(r.stdout.decode("utf-8", "replace") or "{}")
-        except (subprocess.TimeoutExpired, ValueError) as fehler:
-            antwort = {"is_error": True, "result": str(fehler)}
-        nutzung = antwort.get("usage") or {}
+        antworten = [
+            frage(claude, ordner, (aufgabe / "aufgabe.txt").read_text(encoding="utf-8").strip(), modell, mit_polier)
+        ]
+        rot = rote_kriterien(ordner)
+        sofort_gruen = not rot
+        while rot and len(antworten) <= MAX_KORREKTUREN and antworten[0].get("session_id"):
+            meldung = "Das funktioniert noch nicht. Diese Prüfungen schlagen fehl:\n\n" + "\n\n".join(rot)
+            antworten.append(frage(claude, ordner, meldung, modell, mit_polier, antworten[0]["session_id"]))
+            rot = rote_kriterien(ordner)
+        nutzung = [a.get("usage") or {} for a in antworten]
         return {
             "aufgabe": aufgabe.name,
             "polier": mit_polier,
-            "gruen": abnahme_gruen(ordner),
-            "tokens": sum(
-                nutzung.get(f, 0) or 0
-                for f in ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
-            ),
-            "ausgabe_tokens": nutzung.get("output_tokens", 0) or 0,
-            "kosten_usd": antwort.get("total_cost_usd", 0) or 0,
-            "runden": antwort.get("num_turns", 0) or 0,
+            "sofort_gruen": sofort_gruen,
+            "gruen": not rot,
+            "korrekturen": len(antworten) - 1,
+            "tokens": sum(n.get(f, 0) or 0 for n in nutzung for f in TOKENFELDER),
+            "ausgabe_tokens": sum(n.get("output_tokens", 0) or 0 for n in nutzung),
+            "kosten_usd": sum(a.get("total_cost_usd", 0) or 0 for a in antworten),
+            "runden": sum(a.get("num_turns", 0) or 0 for a in antworten),
             "sekunden": round(time.monotonic() - start),
-            "fehler": bool(antwort.get("is_error")),
+            "fehler": any(a.get("is_error") for a in antworten),
         }
 
 
@@ -100,22 +126,27 @@ def zahl(n):
 def _zeile(name, teil):
     n = len(teil)
     return (
-        f"| {name} | {sum(e['gruen'] for e in teil)} von {n} | {zahl(sum(e['tokens'] for e in teil) // n)} "
-        f"| {zahl(sum(e['ausgabe_tokens'] for e in teil) // n)} | {sum(e['kosten_usd'] for e in teil) / n:.4f} "
-        f"| {sum(e['runden'] for e in teil) / n:.1f} | {sum(e['sekunden'] for e in teil) // n} |"
+        f"| {name} | {sum(e['sofort_gruen'] for e in teil)} von {n} | {sum(e['gruen'] for e in teil)} von {n} "
+        f"| {sum(e['korrekturen'] for e in teil)} | {zahl(sum(e['tokens'] for e in teil) // n)} "
+        f"| {sum(e['kosten_usd'] for e in teil) / n:.4f} | {sum(e['runden'] for e in teil) / n:.1f} "
+        f"| {sum(e['sekunden'] for e in teil) // n} |"
     )
 
 
-def bericht(ergebnisse, modell, laeufe):
+def bericht(ergebnisse, modell, laeufe, versteckt):
     kopf = [
-        "| {} | Abnahme grün | Tokens gesamt | Ausgabe-Tokens | Kosten (USD) | Runden | Sekunden |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| {} | Sofort grün | Am Ende grün | Korrekturrunden (Mensch) | Tokens je Lauf | Kosten je Lauf (USD) "
+        "| Runden | Sekunden |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
+    art = "Tests versteckt in .polier/pruefung/" if versteckt else "Tests sichtbar in tests/"
     zeilen = [
-        "# Messung: mit und ohne Polier",
+        "# Messung: mit und ohne Polier" + (" (versteckte Kriterien)" if versteckt else ""),
         "",
-        f"Stand {time.strftime('%Y-%m-%d')}, Modell `{modell}`, {laeufe} Läufe je Aufgabe und Variante. "
-        "Zahlen sind Mittelwerte pro Lauf. Erzeugt mit `python messung/messe.py`.",
+        f"Stand {time.strftime('%Y-%m-%d')}, Modell `{modell}`, {laeufe} Läufe je Aufgabe und Variante, {art}. "
+        f"Ist die Abnahme nach dem ersten Durchgang rot, meldet das Skript die Fehlerausgabe zurück, höchstens "
+        f"{MAX_KORREKTUREN} Mal. Tokens und Kosten sind Mittelwerte pro Lauf einschließlich dieser Korrekturrunden. "
+        "Erzeugt mit `python messung/messe.py" + (" --versteckt" if versteckt else "") + "`.",
         "",
         "## Gesamt",
         "",
@@ -137,6 +168,7 @@ def main():
     parser.add_argument("--modell", default="haiku")
     parser.add_argument("--aufgabe", help="nur diese Aufgabe messen")
     parser.add_argument("--laeufe", type=int, default=3, help="Läufe je Aufgabe und Variante")
+    parser.add_argument("--versteckt", action="store_true", help="Tests nach .polier/pruefung/ legen")
     args = parser.parse_args()
     aufgaben = sorted(p for p in (HIER / "aufgaben").iterdir() if p.is_dir())
     if args.aufgabe:
@@ -145,11 +177,12 @@ def main():
     for _ in range(args.laeufe):
         for aufgabe in aufgaben:
             for mit in (False, True):
-                ergebnis = laufe(aufgabe, mit, args.modell)
+                ergebnis = laufe(aufgabe, mit, args.modell, args.versteckt)
                 print(json.dumps(ergebnis, ensure_ascii=False), flush=True)
                 ergebnisse.append(ergebnis)
-    (HIER / "ergebnisse.json").write_text(json.dumps(ergebnisse, indent=2, ensure_ascii=False), encoding="utf-8")
-    (HIER / "ergebnisse.md").write_text(bericht(ergebnisse, args.modell, args.laeufe), encoding="utf-8")
+    name = "ergebnisse-versteckt" if args.versteckt else "ergebnisse"
+    (HIER / f"{name}.json").write_text(json.dumps(ergebnisse, indent=2, ensure_ascii=False), encoding="utf-8")
+    (HIER / f"{name}.md").write_text(bericht(ergebnisse, args.modell, args.laeufe, args.versteckt), encoding="utf-8")
 
 
 if __name__ == "__main__":
