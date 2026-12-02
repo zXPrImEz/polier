@@ -1,0 +1,12 @@
+# Polier-Abnahme: Diese Befehle müssen grün sein (Exit-Code 0), bevor Claude "fertig" melden darf.
+# Format: eine Liste "kriterien", je Eintrag name, befehl und optional timeout in Sekunden (Standard 300).
+# Nur dieses einfache Format, keine Verschachtelung. Kommentare mit # sind erlaubt.
+
+kriterien:
+  - name: Tests
+    befehl: npm test
+  - name: Lint
+    befehl: npm run lint
+  - name: Build
+    befehl: npm run build
+    timeout: 600
