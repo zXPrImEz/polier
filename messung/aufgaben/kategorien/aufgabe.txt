@@ -1,0 +1,1 @@
+Implementiere summe_nach_kategorie in kategorien.py. Die Funktion liest eine CSV-Datei mit den Spalten kategorie und betrag und gibt die Summe je Kategorie zurück.
