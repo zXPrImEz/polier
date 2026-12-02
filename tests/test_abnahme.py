@@ -133,6 +133,10 @@ class StopHook(unittest.TestCase):
         antwort = self.stop()
         self.assertEqual(antwort["decision"], "block")
         self.assertIn("gutachter", antwort["reason"])
+        auftrag = (self.projekt / ".polier" / "aenderung.diff").read_text(encoding="utf-8")
+        self.assertIn("+++ b/gross.py", auftrag)
+        self.assertIn("+x = 1", auftrag)
+        self.assertNotIn("bautagebuch", auftrag)
         (self.projekt / "gross.py").write_text("x = 2\n" * 200, encoding="utf-8")
         self.assertIn("grün", self.stop()["systemMessage"])  # pro Sitzung nur einmal
 

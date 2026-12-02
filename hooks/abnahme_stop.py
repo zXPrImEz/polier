@@ -18,6 +18,7 @@ from tagebuch import ins_bautagebuch
 MAX_VERSUCHE = 3
 STANDARD_TIMEOUT = 300
 GROSSE_AENDERUNG = 150  # geänderte Zeilen, ab denen der Gutachter einmal prüfen soll
+# POLIER_GUTACHTER_AB ändert die Schwelle, 0 schaltet den Gutachter ab
 PAUSEN = ("grundriss.entwurf", "kolonne.laeuft")
 PAUSE_MAX_SEKUNDEN = 2 * 3600  # eine vergessene Markierung schaltet die Abnahme nicht dauerhaft ab
 AUSGABE_ZEILEN = 25
@@ -30,6 +31,7 @@ OHNE_PROTOKOLL = (
     ":(exclude).polier/bautagebuch.jsonl",
     ":(exclude).polier/kolonne.laeuft",
     ":(exclude).polier/grundriss.entwurf",
+    ":(exclude).polier/aenderung.diff",
 )
 
 
@@ -181,6 +183,13 @@ def pausiert(ordner):
     return False
 
 
+def gutachter_ab():
+    try:
+        return max(0, int(os.environ.get("POLIER_GUTACHTER_AB", GROSSE_AENDERUNG)))
+    except ValueError:
+        return GROSSE_AENDERUNG
+
+
 def entscheide(daten, projekt):
     """Gibt die Hook-Antwort als dict zurück, oder None, wenn Claude ohne Meldung aufhören darf."""
     ordner = os.path.join(projekt, ".polier")
@@ -235,14 +244,18 @@ def entscheide(daten, projekt):
     stand["gruen"] = fp
     stand.setdefault("rot", {})[sitzung] = 0
     gutachten = stand.setdefault("gutachten", [])
-    if fp and sitzung not in gutachten and geaenderte_zeilen(projekt) >= GROSSE_AENDERUNG:
+    schwelle = gutachter_ab()
+    if fp and schwelle and sitzung not in gutachten and geaenderte_zeilen(projekt) >= schwelle:
+        import gutachten as auftrag
+
         gutachten.append(sitzung)
         speichere_stand(stand_pfad, stand)
+        datei = auftrag.schreibe_auftrag(projekt, OHNE_PROTOKOLL[1:])
         return {
             "decision": "block",
             "reason": "Polier-Abnahme grün. Die Änderung ist groß, deshalb vor der Fertigmeldung einmal den "
-            "Subagenten 'gutachter' starten. Gib ihm nur den Auftrag, die aktuelle Änderung gegen "
-            ".polier/grundriss.md zu prüfen, keine Zusammenfassung des Gesprächs. Behebe, was er als Fehler meldet.",
+            f"Subagenten 'gutachter' starten, nur mit dem Auftrag: \"Prüfe {datei} gegen .polier/grundriss.md.\" "
+            "Gib ihm keine Zusammenfassung des Gesprächs mit. Behebe, was er als Fehler meldet.",
         }
     speichere_stand(stand_pfad, stand)
     daten["abnahme_gruen"] = True
