@@ -79,6 +79,7 @@ def pruefe_abnahme(text, projekt):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows-Konsolen nutzen sonst cp1252 und verstümmeln Umlaute
     projekt = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     befunde = []
     for name, pruefung in (("grundriss.md", pruefe_grundriss), ("abnahme.yaml", pruefe_abnahme)):

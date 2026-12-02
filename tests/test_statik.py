@@ -84,7 +84,9 @@ class Abnahme(unittest.TestCase):
 
     def test_skript_meldet_fehlende_dateien_mit_exit_1(self):
         with tempfile.TemporaryDirectory() as ordner:
-            ergebnis = subprocess.run([sys.executable, str(STATIK), ordner], capture_output=True, text=True)
+            ergebnis = subprocess.run(
+                [sys.executable, str(STATIK), ordner], capture_output=True, text=True, encoding="utf-8"
+            )
         self.assertEqual(ergebnis.returncode, 1)
         self.assertIn("grundriss.md fehlt", ergebnis.stdout)
 
