@@ -2,7 +2,7 @@
 
 import re
 
-from befehl import basis, lies, ohne_runner
+from befehl import basis, lies, ohne_runner, ohne_zeichenketten
 
 NAME = "Migration"
 URTEIL = "deny"
@@ -39,6 +39,13 @@ TEXT = {"echo", "printf", "grep", "rg", "ag", "cat", "less", "more", "head", "ta
 TEXT |= {"man", "which", "type", "code", "vim", "nano", "write-host", "write-output", "select-string", "get-content"}
 DB_CLIENTS = {"psql", "pgcli", "mysql", "mycli", "mariadb", "sqlite3", "sqlite", "litecli", "sqlcmd", "duckdb"}
 DB_CLIENTS |= {"clickhouse", "clickhouse-client", "mongosh", "mongo", "cockroach", "cqlsh", "snowsql", "bq", "usql"}
+CODE_LOESCHT = "Code löscht die Datenbank"
+AUSFUEHRUNG = re.compile(r"\.(?:execute\w*|query|exec|run|raw|prepare)\s*\(|\b(?:mysqli?_query|pg_query)\s*\(", re.I)
+DATENBANK = re.compile(
+    r"sqlite|psycopg|pymysql|mysql|mariadb|sqlalchemy|asyncpg|duckdb|postgres|knex|prisma|sequelize|mongo|redis"
+    r"|createConnection|new (?:Pool|Client|Database|DatabaseSync)\(|\bconnect\s*\(|\bcursor\b",
+    re.I,
+)
 SQL = [
     (
         re.compile(r"\bdrop\s+(?:table|database|schema|collection|keyspace)\b", re.I),
@@ -51,7 +58,7 @@ SQL = [
     ),
     (
         re.compile(r"\.dropDatabase\s*\(|\bdrop_all\s*\(|\.dropCollection\s*\(|\bdb\.\w+\.drop\s*\(", re.I),
-        "Code löscht die Datenbank",
+        CODE_LOESCHT,
     ),
 ]
 DATEI_OPTIONEN = {"-f", "--file", "-i", "--input-file", "<"}
@@ -111,8 +118,18 @@ def pruefe_teil(teil):
 
 
 def pruefe_code(code):
+    """SQL in eingebettetem Code zählt nur, wenn der Code es an eine Datenbank schickt. Ein Mensch entscheidet.
+
+    Skripte, die Dateien bearbeiten, enthalten SQL oft nur als Text. Deshalb muss der Aufruf außerhalb von
+    Zeichenketten stehen.
+    """
     grund = _sql(code.text)
-    return f"{grund} ({code.herkunft})" if grund else None
+    kern = ohne_zeichenketten(code.text)
+    if grund == CODE_LOESCHT:
+        grund = _sql(kern)
+    elif grund and not (AUSFUEHRUNG.search(kern) and DATENBANK.search(code.text)):
+        grund = None
+    return ("ask", f"{grund} ({code.herkunft})") if grund else None
 
 
 def pruefe_alle(teile, kontext):

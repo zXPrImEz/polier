@@ -22,15 +22,15 @@ WERKZEUGE = {"Bash", "PowerShell"}
 
 
 def _pruefe(schranke, teile, codes, kontext):
-    for teil in teile:
-        grund = hasattr(schranke, "pruefe_teil") and schranke.pruefe_teil(teil)
-        if grund:
-            return grund
-    for code in codes:
-        grund = hasattr(schranke, "pruefe_code") and schranke.pruefe_code(code)
-        if grund:
-            return grund
-    return hasattr(schranke, "pruefe_alle") and schranke.pruefe_alle(teile, kontext)
+    """Alle Befunde einer Schranke als (urteil, grund). Ein bloßer Text bekommt das Urteil der Schranke."""
+    roh = []
+    if hasattr(schranke, "pruefe_teil"):
+        roh += [schranke.pruefe_teil(t) for t in teile]
+    if hasattr(schranke, "pruefe_code"):
+        roh += [schranke.pruefe_code(c) for c in codes]
+    if hasattr(schranke, "pruefe_alle"):
+        roh.append(schranke.pruefe_alle(teile, kontext))
+    return [e if isinstance(e, tuple) else (schranke.URTEIL, e) for e in roh if e]
 
 
 def entscheide(daten):
@@ -48,11 +48,8 @@ def entscheide(daten):
     codes = [c for c in alles if isinstance(c, Code)]
     befunde = []
     for schranke in SCHRANKEN:
-        grund = _pruefe(schranke, teile, codes, {"cwd": daten.get("cwd") or os.getcwd()})
-        if grund:
-            befunde.append(
-                {"urteil": schranke.URTEIL, "schranke": schranke.NAME, "grund": grund, "ausweg": schranke.AUSWEG}
-            )
+        for urteil, grund in _pruefe(schranke, teile, codes, {"cwd": daten.get("cwd") or os.getcwd()}):
+            befunde.append({"urteil": urteil, "schranke": schranke.NAME, "grund": grund, "ausweg": schranke.AUSWEG})
     befunde.sort(key=lambda b: b["urteil"] != "deny")
     return befunde[0] if befunde else None
 

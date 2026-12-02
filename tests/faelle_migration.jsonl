@@ -75,13 +75,13 @@
 {"befehl": "cqlsh -e \"DROP KEYSPACE app\"", "urteil": "deny"}
 {"befehl": "bq query \"DROP TABLE ds.t\"", "urteil": "deny"}
 {"befehl": "docker exec -it db psql -U postgres -c \"DROP DATABASE app\"", "urteil": "deny"}
-{"befehl": "python -c \"import sqlite3; sqlite3.connect('a.db').execute('DROP TABLE users')\"", "urteil": "deny"}
-{"befehl": "python -c \"from app import db; db.drop_all()\"", "urteil": "deny"}
-{"befehl": "node -e \"db.collection('x').dropCollection()\"", "urteil": "deny"}
+{"befehl": "python -c \"import sqlite3; sqlite3.connect('a.db').execute('DROP TABLE users')\"", "urteil": "ask"}
+{"befehl": "python -c \"from app import db; db.drop_all()\"", "urteil": "ask"}
+{"befehl": "node -e \"db.collection('x').dropCollection()\"", "urteil": "ask"}
 {"befehl": "bash -c \"php artisan migrate:fresh\"", "urteil": "deny"}
 {"befehl": "php artisan migrate:fresh", "urteil": "deny", "tool": "PowerShell"}
 {"befehl": "reset.sh", "urteil": "deny", "dateien": {"reset.sh": "php artisan migrate:fresh --seed\n"}}
-{"befehl": "python wipe.py", "urteil": "deny", "dateien": {"wipe.py": "cur.execute('TRUNCATE TABLE orders')\n"}}
+{"befehl": "python wipe.py", "urteil": "ask", "dateien": {"wipe.py": "import psycopg2\ncur = psycopg2.connect().cursor()\ncur.execute('TRUNCATE TABLE orders')\n"}}
 {"befehl": "php artisan migrate", "urteil": "allow"}
 {"befehl": "php artisan migrate --force", "urteil": "allow"}
 {"befehl": "php artisan migrate:status", "urteil": "allow"}
@@ -144,3 +144,4 @@
 {"befehl": "pg_dump app > backup.sql", "urteil": "allow"}
 {"befehl": "mysqldump shop > backup.sql", "urteil": "allow"}
 {"befehl": "Get-Content migrate.sql", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "python - <<'EOF'\np = 'db/migrations.ts'\ns = open(p).read()\ns = s.replace('db.exec(\"DROP TABLE alt\")', 'db.exec(\"SELECT 1\")')\nopen(p, 'w').write(s)\nEOF", "urteil": "allow"}

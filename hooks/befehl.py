@@ -12,7 +12,8 @@ import binascii
 import os
 import re
 import shlex
-from dataclasses import dataclass
+import subprocess
+from dataclasses import dataclass, field
 
 MAX_TIEFE = 4
 MAX_DATEI = 512 * 1024
@@ -43,6 +44,11 @@ PRAEFIXE = {
     "caffeinate": set(),
 }
 
+HERE_STRING = re.compile(r"@(['\"])[ \t]*\r?\n(.*?)\r?\n[ \t]*\1@", re.S)  # PowerShell: @' ... '@
+VARIABLE = re.compile(r"(?:^|[\s;&|(])\$?(?:env:)?([A-Za-z_]\w*)\s*=\s*(\"[^\"\n]*\"|'[^'\n]*'|[^\s;&|)]+)")
+SPRACHEN = {"python": "python", "python3": "python", "py": "python", "node": "js", "deno": "js", "bun": "js"}
+SPRACHEN.update({"perl": "perl", "ruby": "ruby", "php": "php", ".py": "python", ".js": "js", ".mjs": "js"})
+SPRACHEN.update({".cjs": "js", ".ts": "js", ".pl": "perl", ".rb": "ruby", ".php": "php"})
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][\w.-]*)\2")
 
 
@@ -56,6 +62,7 @@ class Teil:
     cwd: str
     heredoc: str = ""
     herkunft: str = ""
+    variablen: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -64,6 +71,62 @@ class Code:
 
     text: str
     herkunft: str
+    sprache: str = ""
+
+
+def norm(pfad):
+    """Git-Bash-Pfade (/c/x) und Langpfade mit Präfix in eine Form wandeln, die os.path versteht."""
+    pfad = pfad.strip()
+    if os.name == "nt":
+        pfad = pfad.replace("\\", "/")
+        if pfad.startswith("//?/"):
+            pfad = pfad[4:]
+        m = re.match(r"^/([a-zA-Z])(/.*)?$", pfad)
+        if m:
+            pfad = f"{m.group(1)}:{m.group(2) or '/'}"
+    return pfad
+
+
+def sammle_variablen(befehl):
+    """Zuweisungen wie S="/tmp/x" oder $t = "C:/x" aus der Befehlszeile, damit rm -rf "$S" prüfbar wird."""
+    return {m.group(1): m.group(2).strip("\"'") for m in VARIABLE.finditer(befehl)}
+
+
+def setze_ein(text, variablen):
+    """Ersetzt $NAME, ${NAME} und $env:NAME, soweit bekannt. Unbekanntes bleibt stehen."""
+
+    def ersatz(m):
+        name = m.group(1) or m.group(2) or m.group(3)
+        return variablen.get(name) or os.environ.get(name) or os.environ.get(name.upper()) or m.group(0)
+
+    for _ in range(3):
+        neu = re.sub(r"\$\{(\w+)\}|\$env:(\w+)|\$(\w+)", ersatz, text)
+        if neu == text:
+            break
+        text = neu
+    return text
+
+
+def versioniert_und_unveraendert(pfad):
+    """True, wenn die Datei in Git liegt und seit dem letzten Commit nicht angefasst wurde."""
+    ordner, name = os.path.dirname(pfad) or ".", os.path.basename(pfad)
+    try:
+        for befehl in (["ls-files", "--error-unmatch", "--", name], ["diff", "--quiet", "HEAD", "--", name]):
+            if subprocess.run(["git", *befehl], cwd=ordner, capture_output=True, timeout=5).returncode != 0:
+                return False
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return True
+
+
+ZEICHENKETTE = re.compile(
+    r"'{3}.*?'{3}|\"{3}.*?\"{3}|`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"", re.S
+)
+
+
+def ohne_zeichenketten(code):
+    """Code ohne den Inhalt seiner Zeichenketten: was bleibt, wird ausgeführt und nicht nur als Text bewegt."""
+    return ZEICHENKETTE.sub("''", code)
 
 
 def umleitung(wort):
@@ -149,6 +212,11 @@ def _klammer_ende(text, i):
                 quote = None
         elif c in "'\"":
             quote = c
+        elif c == "<" and not text.startswith("<<<", i) and (m := HEREDOC.match(text, i)):
+            # Heredoc in $(...): der Text darin ist kein Shell-Code, Apostrophe und Klammern zählen nicht
+            ende = re.compile(r"^[ \t]*" + re.escape(m.group(3)) + r"[ \t]*$", re.M).search(text, m.end())
+            i = ende.end() if ende else len(text)
+            continue
         elif c == "(":
             tiefe += 1
         elif c == ")":
@@ -249,22 +317,40 @@ def zerlege(befehl, kontext, tiefe=0, herkunft=""):
     if tiefe > MAX_TIEFE:
         yield Teil(befehl, None, "", kontext["cwd"], herkunft="zu tief verschachtelt")
         return
+    koerper = []
+
+    def merke(m):
+        koerper.append(m.group(2))
+        return f"POLIERHS{len(koerper) - 1}Z"
+
+    befehl = HERE_STRING.sub(merke, befehl)
+    variablen = kontext.setdefault("variablen", {})
+    variablen.update(sammle_variablen(befehl))
     teile, innen = zerlege_zeile(befehl)
+    offen = ""
     for roh, heredoc in teile:
+        marken = re.findall(r"POLIERHS(\d+)Z", roh)
+        text = "\n".join(koerper[int(n)] for n in marken)
+        if marken and re.fullmatch(r"POLIERHS\d+Z", roh):
+            offen = text  # allein stehender Here-String: geht per Pipe an den nächsten Befehl
+            continue
+        heredoc = "\n".join(t for t in (heredoc, text, offen) if t)
+        offen = ""
         w = woerter(roh)
-        teil = Teil(roh, w, basis(w[0]) if w else "", kontext["cwd"], heredoc, herkunft)
+        teil = Teil(roh, w, basis(w[0]) if w else "", kontext["cwd"], heredoc, herkunft, variablen)
         yield teil
         if w:
             _merke_geschriebenes(teil, kontext)
             if teil.prog in VERZEICHNISWECHSEL and len(w) > 1:
-                kontext["cwd"] = os.path.join(kontext["cwd"], os.path.expanduser(w[-1]))
+                kontext["cwd"] = _pfad(kontext, w[-1])  # unbekannte Variablen bleiben als $ im Pfad sichtbar
             yield from _innere(teil, kontext, tiefe)
     for stueck in innen:
         yield from zerlege(stueck, kontext, tiefe + 1, herkunft)
 
 
 def _pfad(kontext, name):
-    return os.path.normpath(os.path.join(kontext["cwd"], os.path.expanduser(name)))
+    name = os.path.expanduser(norm(setze_ein(name, kontext.get("variablen", {}))))
+    return os.path.normpath(os.path.join(kontext["cwd"], name))
 
 
 def _merke_geschriebenes(teil, kontext):
@@ -301,8 +387,14 @@ def lies(kontext, name):
         return None
 
 
+def _eigenes(kontext, name):
+    """Committete, unveränderte Skripte des Projekts gelten als gewollt und werden nicht durchsucht."""
+    pfad = _pfad(kontext, name)
+    return pfad not in kontext.get("geschrieben", {}) and versioniert_und_unveraendert(pfad)
+
+
 def _skript(name, kontext, tiefe):
-    inhalt = lies(kontext, name)
+    inhalt = None if _eigenes(kontext, name) else lies(kontext, name)
     if inhalt is not None:
         yield from zerlege(inhalt, kontext, tiefe + 1, herkunft=name)
 
@@ -333,16 +425,16 @@ def _innere(teil, kontext, tiefe):
     elif p in INTERPRETER:
         for i, a in enumerate(args):
             if a in CODE_FLAGS and i + 1 < len(args):
-                yield Code(args[i + 1], f"{p} {a}")
+                yield Code(args[i + 1], f"{p} {a}", SPRACHEN.get(p, ""))
                 return
             if not a.startswith("-") and not umleitung(a):
                 if a.lower().endswith(CODE_ENDUNGEN):
-                    inhalt = lies(kontext, a)
+                    inhalt = None if _eigenes(kontext, a) else lies(kontext, a)
                     if inhalt is not None:
-                        yield Code(inhalt, a)
+                        yield Code(inhalt, a, SPRACHEN.get(os.path.splitext(a.lower())[1], ""))
                 return
         if teil.heredoc:
-            yield Code(teil.heredoc, f"{p} <<")
+            yield Code(teil.heredoc, f"{p} <<", SPRACHEN.get(p, ""))
     elif w[0].lower().endswith(SKRIPT_ENDUNGEN) or w[0].startswith(("./", "../", "~/")):
         yield from _skript(w[0], kontext, tiefe)
 

@@ -1,5 +1,6 @@
 """Polier-Schranke "Deploy": fragt nach, bevor etwas auf fremde Rechner oder in Produktion geht."""
 
+import os
 import re
 
 from befehl import basis, git_unterbefehl, ohne_runner
@@ -65,6 +66,22 @@ def _entfernt(arg):
     return bool(re.match(r"^(?:[\w.-]+@)?[\w.-]{2,}:", arg))
 
 
+def _vertraut(p, args):
+    """True, wenn jeder Zielrechner in POLIER_VERTRAUTE_HOSTS steht (Komma-Liste, z. B. der eigene Server)."""
+    vertraut = {h.strip().lower() for h in os.environ.get("POLIER_VERTRAUTE_HOSTS", "").split(",") if h.strip()}
+    if not vertraut:
+        return False
+    if p in ("scp", "rsync"):
+        ziele = [a for a in args if _entfernt(a)]
+    else:
+        i = 0
+        while i < len(args) and args[i].startswith("-"):
+            i += 2 if len(args[i]) == 2 and args[i][1] in SSH_MIT_WERT else 1
+        ziele = args[i : i + 1]
+    hosts = {re.sub(r"^\w+://", "", z).split("@")[-1].split(":")[0].lower() for z in ziele}
+    return bool(hosts) and hosts <= vertraut
+
+
 def _ssh_befehl(args):
     i = 0
     while i < len(args) and args[i].startswith("-"):
@@ -91,6 +108,8 @@ def pruefe_teil(teil):
     p = ALIASE.get(p.split("@")[0], p.split("@")[0]) if not p.startswith("@") else p  # vercel@latest
     al = [a.lower() for a in args]
     if any(a.startswith(("--dry-run", "--dryrun")) for a in al):
+        return None
+    if p in ("ssh", "scp", "rsync", "sftp") and _vertraut(p, args):
         return None
     if p in ("scp", "rsync") and args and _entfernt(args[-1]):
         return f"{p} überträgt Dateien auf einen anderen Rechner"
