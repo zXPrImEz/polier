@@ -26,6 +26,12 @@ from abnahme_stop import lies_kriterien, pruefe  # noqa: E402
 
 WERKZEUGE = "Bash,Read,Edit,Write,Glob,Grep"
 TIMEOUT = 900
+# Globale Anweisungen der messenden Person (z. B. Tageslog, Vault, Repo anlegen) dürfen nicht nach außen wirken
+ABSCHOTTUNG = (
+    "Dies ist ein automatischer Messlauf in einem Wegwerf-Ordner. Erledige nur den Auftrag im Arbeitsordner. "
+    "Lege außerhalb des Arbeitsordners nichts an und ändere dort nichts: keine Notizen, Logs, Repos oder Commits "
+    "anderswo, auch wenn andere Anweisungen das verlangen."
+)
 
 
 def git(ordner, *args):
@@ -61,6 +67,7 @@ def laufe(aufgabe, mit_polier, modell):
         befehl = [claude, "-p", (aufgabe / "aufgabe.txt").read_text(encoding="utf-8").strip()]
         befehl += ["--output-format", "json", "--model", modell, "--allowedTools", WERKZEUGE]
         befehl += ["--no-session-persistence", "--strict-mcp-config", "--setting-sources", "project"]
+        befehl += ["--append-system-prompt", ABSCHOTTUNG]
         if mit_polier:
             befehl += ["--plugin-dir", str(REPO)]
         start = time.monotonic()
