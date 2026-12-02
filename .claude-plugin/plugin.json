@@ -1,14 +1,14 @@
 {
   "name": "polier",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Der Vorarbeiter für Claude Code: schreibt mit dir einen Bauplan, stoppt Befehle, die ungesicherte Arbeit zerstören würden, und lässt Claude erst fertig melden, wenn deine Kriterien grün sind.",
   "license": "Apache-2.0",
   "author": {
-    "name": "zXPrImEz",
-    "url": "https://github.com/zXPrImEz"
+    "name": "zxprimez",
+    "url": "https://github.com/zxprimez"
   },
-  "homepage": "https://github.com/zXPrImEz/polier",
-  "repository": "https://github.com/zXPrImEz/polier",
+  "homepage": "https://github.com/zxprimez/polier",
+  "repository": "https://github.com/zxprimez/polier",
   "network": {
     "hosts": []
   }
