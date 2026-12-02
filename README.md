@@ -1,90 +1,116 @@
 # Polier
 
-Polier plant mit dir, passt beim Bauen auf und lässt [Claude Code](https://code.claude.com/docs/en/plugins) erst „fertig“ sagen, wenn deine Kriterien grün sind. Ein Polier ist auf der Baustelle der Vorarbeiter: Er kennt den Plan, passt beim Bauen auf und nimmt die Arbeit ab.
+**Der Vorarbeiter für Claude Code: erst der Plan, dann die Aufsicht, am Ende die Abnahme.**
 
-## Installation
+Claude Code baut schnell. Polier sorgt dafür, dass dabei nichts verloren geht und „fertig“ auch fertig heißt:
 
-In Claude Code (ab v2.1.295):
+- **Vor dem Bauen** klärt Polier deine Idee im Interview und schreibt einen Bauplan mit prüfbaren Kriterien.
+- **Beim Bauen** hält es Befehle an, die ungesicherte Arbeit löschen, Schlüssel committen, Datenbanken leeren oder ungefragt veröffentlichen würden.
+- **Am Ende** prüft es genau die Kriterien aus dem Bauplan. Solange eines rot ist, arbeitet Claude weiter.
+
+Die Sperren sind Hooks und damit Technik, keine Bitte im Prompt. Polier ist kostenlos, Open Source und kommt ohne Telemetrie und ohne Netzwerkzugriff aus.
 
 ```
 /plugin install polier --marketplace zXPrImEz/polier
 ```
 
-Zum Ausprobieren ohne Installation: `git clone https://github.com/zXPrImEz/polier.git` und `claude --plugin-dir ./polier`. In der Sitzung zeigt `/hooks` die Polier-Hooks.
+## So sieht das aus
 
-## So arbeitet Polier
+Claude will einen Ordner löschen, in dem noch nicht committete Arbeit liegt:
 
-1. **Grundriss** (`/polier:grundriss`): Claude klärt die Idee im Interview, eine Frage nach der anderen, und schreibt `.polier/grundriss.md` (Ziel, Rollen, Abläufe, Regeln, was nicht dazugehört) und `.polier/abnahme.yaml` (Befehle, die grün sein müssen). Gebaut wird erst nach deinem Ja.
-2. **Skizze** (`/polier:skizze`): Aus dem Grundriss entsteht `.polier/skizze.html`, ein klickbarer Ablauf mit allen Schritten und Fehlerfällen. Eine einzige Datei ohne externe Ressourcen, die du im Browser öffnest.
-3. **Statik** (`/polier:statik`): Prüft den Bauplan vor dem Bauen: Rollen ohne Rechte, Abläufe ohne Ende oder Fehlerfall, Regeln ohne Test, immer grüne oder nicht vorhandene Abnahmebefehle.
-4. **Bauaufsicht**: Während Claude baut, stoppen vier Schranken gefährliche Befehle (unten).
-5. **Abnahme**: Will Claude aufhören, führt ein `Stop`-Hook jeden Befehl aus `.polier/abnahme.yaml` aus. Ist einer rot, muss Claude weiterarbeiten und bekommt die Fehlerausgabe. Nach drei roten Versuchen in einer Sitzung entscheidest du. Hat sich seit der letzten grünen Abnahme nichts geändert, wird nicht neu geprüft.
-6. **Gutachter**: Ist die Änderung groß (ab 150 geänderten Zeilen), verlangt die Abnahme einmal pro Sitzung ein Gutachten des Subagenten `gutachter`. Er sieht nur Diff und Grundriss, nicht das Gespräch, und meldet Regelverstöße, Fehler und fehlende Tests.
-7. **Kolonne** (`/polier:kolonne 3`): Die Bauleitung schneidet unabhängige Lose aus dem Grundriss (keine gemeinsamen Dateien, keine Abhängigkeiten), lässt jedes von einem Subagenten parallel in einem eigenen Git-Worktree bauen, bis die Abnahme grün ist, und mergt die Lose einzeln, mit Abnahme nach jedem Merge. Konflikte und rote Lose kommen zu dir, statt still aufgelöst zu werden.
-
-Grundriss und Abnahme gehören ins Repo des Projekts. `.polier/bautagebuch.jsonl`, `.polier/abnahme_stand.json` und `.polier/kolonne.laeuft` sind Protokolle und kommen in die `.gitignore`.
-
-```yaml
-# .polier/abnahme.yaml
-kriterien:
-  - name: Tests
-    befehl: npm test
-  - name: Build
-    befehl: npm run build
-    timeout: 600
 ```
+$ rm -rf notizen
+Polier-Schranke Löschen: rm löscht ganze Ordner: notizen enthält Änderungen oder neue
+Dateien, die noch nicht committet sind. Sicherer Weg: Ungesicherte Arbeit erst committen
+oder mit 'git stash -u' sichern, dann ist der Befehl erlaubt.
+```
+
+Claude sichert die Arbeit und macht weiter. `rm -rf build` im selben Projekt läuft dagegen ohne Rückfrage durch, weil Git den Ordner ignoriert und er sich neu erzeugen lässt.
+
+Claude meldet „fertig“, aber ein Test ist rot:
+
+```
+Polier-Abnahme rot (Versuch 1 von 3). Diese Kriterien aus .polier/abnahme.yaml sind
+nicht erfüllt:
+- Tests: AssertionError: 'gross-uber' != 'groesse-ueber' ...
+```
+
+Claude behebt den Fehler, bevor du etwas davon siehst.
+
+## Was Polier tut
+
+| Phase | Baustein | Aufruf | Was passiert |
+| --- | --- | --- | --- |
+| Planen | **Grundriss** | `/polier:grundriss` | Interview, eine Frage nach der anderen. Ergebnis: `.polier/grundriss.md` (Ziel, Rollen, Abläufe, Regeln, was nicht dazugehört) und `.polier/abnahme.yaml` (Befehle, die grün sein müssen). Gebaut wird erst nach deinem Ja. |
+| Planen | **Skizze** | `/polier:skizze` | Ein klickbarer Ablauf mit allen Schritten und Fehlerfällen als eine HTML-Datei, zum Durchklicken vor dem Bauen. |
+| Planen | **Statik** | `/polier:statik` | Prüft den Bauplan auf Lücken: Rollen ohne Rechte, Abläufe ohne Fehlerfall, Regeln ohne Test, Abnahmebefehle, die immer grün sind. |
+| Bauen | **Bauaufsicht** | automatisch | Vier Schranken prüfen jeden Bash- und PowerShell-Befehl, bevor er läuft. |
+| Bauen | **Schreibschutz** | automatisch | Fragt nach, bevor Claude `.env`, Schlüsseldateien, committete Abnahmekriterien oder committete Migrationen überschreibt. |
+| Bauen | **Kolonne** | `/polier:kolonne 3` | Unabhängige Teile parallel in eigenen Git-Worktrees bauen, einzeln prüfen und zusammenführen. |
+| Abnehmen | **Abnahme** | automatisch | Führt beim Beenden die Befehle aus `.polier/abnahme.yaml` aus. Rot heißt weiterarbeiten, nach drei Versuchen entscheidest du. |
+| Abnehmen | **Gutachter** | automatisch | Ein zweiter Blick ohne Gesprächsverlauf: prüft große Änderungen nur anhand von Diff und Bauplan. |
+
+Alles, was Polier entscheidet, steht im Bautagebuch `.polier/bautagebuch.jsonl`.
 
 ## Die Bauaufsicht
 
-Ein `PreToolUse`-Hook liest jeden Befehl, den Claude im Bash- oder PowerShell-Werkzeug ausführen will, bevor er läuft. Vier Schranken prüfen ihn:
+Maßstab ist nicht, ob ein Befehl gefährlich aussieht, sondern ob sich sein Schaden rückgängig machen lässt.
 
-| Schranke | Urteil | Hält an, zum Beispiel |
-| --- | --- | --- |
-| Löschen | sperren | `rm -rf`, `find -delete`, `Remove-Item -Recurse`, `rmdir /s`, `git reset --hard`, `git clean -f`, `git push --force`, `git branch -D`, `git checkout .`, `mkfs`, `shutil.rmtree` in `python -c` |
-| Geheimnisse | sperren | `git commit`, wenn neue Zeilen API-Schlüssel enthalten (OpenAI, Anthropic, AWS, GitHub, GitLab, Slack, Google, Stripe, npm, private Schlüssel) oder `.env`, `id_rsa`, `*.key` mitwollen |
-| Migration | sperren | `migrate:fresh`, `prisma migrate reset`, `rails db:drop`, `manage.py flush`, `DROP TABLE`, `TRUNCATE`, `DELETE` ohne `WHERE` an `psql`, `mysql`, `sqlite3` und Co. |
-| Deploy | nachfragen | `vercel --prod`, `firebase deploy`, `terraform apply`, `kubectl apply`, `npm publish`, `scp`/`rsync` auf fremde Rechner, `ssh host befehl`, `git push heroku`, `npm run deploy` |
+| Schranke | Erlaubt | Gesperrt | Rückfrage an dich |
+| --- | --- | --- | --- |
+| **Löschen** | Ziel liegt im Temp-Ordner, ist von Git ignoriert, vollständig committet oder existiert nicht. `git reset --hard` im sauberen Arbeitsordner. `git branch -D`, wenn der Inhalt schon im Hauptzweig steckt. | Das Ziel enthält nicht committete Arbeit. Dazu Katastrophen: `/`, `~`, `.git`, der ganze Projektordner, `mkfs`, Force-Push auf den Hauptzweig. | Ziel nicht auflösbar, außerhalb von Git oder lokale Daten wie `.env` und Datenbankdateien. Löschen aus eingebettetem Code. |
+| **Geheimnisse** | Commits ohne Schlüssel. `.env.example`. | `git commit`, wenn neue Zeilen API-Schlüssel enthalten (OpenAI, Anthropic, AWS, GitHub, GitLab, Slack, Google, Stripe, npm, private Schlüssel) oder `.env` und Schlüsseldateien mitwollen. | |
+| **Migration** | Normale Migrationen, `SELECT`, `DELETE … WHERE`. | `migrate:fresh`, `prisma migrate reset`, `rails db:drop`, `manage.py flush`, `DROP TABLE`, `TRUNCATE`, `DELETE` ohne `WHERE` an `psql`, `mysql`, `sqlite3` und Co. | Dasselbe aus eingebettetem Code, wenn er es an eine Datenbank schickt. |
+| **Deploy** | Build, Vorschau, `--dry-run`, vertraute Rechner. | | `vercel --prod`, `firebase deploy`, `terraform apply`, `kubectl apply`, `npm publish`, `gh release create`, `scp`/`rsync`/`ssh` auf fremde Rechner. |
 
-Die Schranken sehen auch, was in verschachtelten Befehlen steckt: `bash -c "…"`, `$(…)`, `eval`, `pwsh -Command`, `-EncodedCommand`, Skriptdateien (`./aufraeumen.sh`, auch wenn sie in derselben Zeile erst entstehen), Heredocs und Code in `python -c`, `node -e` oder `.py`-Dateien. Befehle, die erst beim Ausführen per base64 entschlüsselt werden, halten an.
+Die Schranken lesen auch, was in verschachtelten Befehlen steckt: `bash -c`, `$(…)`, `eval`, `pwsh -Command`, `-EncodedCommand`, Heredocs, PowerShell-Here-Strings, neue Skriptdateien und Code in `python -c` oder `node -e`. Variablen aus derselben Zeile werden aufgelöst (`S=build; rm -rf "$S"`). Committete, unveränderte Skripte deines Projekts gelten als gewollt. Befehle, die erst beim Ausführen per base64 entschlüsselt werden, halten an.
 
-Jede Sperre nennt Claude den Grund und einen sicheren Ausweg. Jeder Befund landet in `.polier/bautagebuch.jsonl` im Projekt. Kaputte Hook-Eingaben halten an, statt durchzuwinken.
+### Einstellungen
 
-### Schattenlauf
+In `.claude/settings.json`, unter `env`:
 
-Mit der Umgebungsvariable `POLIER_MODUS` lässt sich die Bauaufsicht entschärfen, etwa in `.claude/settings.json` eines Projekts:
-
-```json
-{ "env": { "POLIER_MODUS": "schatten" } }
-```
-
-| Modus | Wirkung |
+| Variable | Wirkung |
 | --- | --- |
-| `scharf` (Standard) | sperrt oder fragt nach, wie in der Tabelle oben |
-| `fragen` | fragt nach, statt zu sperren |
-| `schatten` | lässt alles durch und schreibt nur ins Bautagebuch |
+| `POLIER_MODUS` | `scharf` (Standard), `fragen` (fragt, statt zu sperren) oder `schatten` (lässt alles durch und schreibt nur ins Bautagebuch) |
+| `POLIER_VERTRAUTE_HOSTS` | Komma-Liste eigener Rechner, für die `ssh`, `scp` und `rsync` ohne Rückfrage laufen, z. B. `"mein-server.example.com"` |
 
-### Grenzen
+## Belege
 
-Polier ist eine Leitplanke, kein Tresor. Es erkennt nur, was es lesen kann: Programme, die selbst Dateien löschen, ohne die bekannten Aufrufe zu nutzen, Befehle, die Claude mit `!` direkt in der Sitzung tippt, und Schlüssel ohne festes Muster (z. B. ein beliebiges Passwort) rutschen durch.
+Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](messung/).
+
+**584 Testfälle** in `tests/faelle_*.jsonl`, 101 bis 193 je Schranke, darunter Umgehungsversuche und Befehle, die nur gefährlich aussehen. Sie laufen bei jedem Commit auf Ubuntu, macOS und Windows.
+
+**Schattenlauf im Rückblick.** `python messung/rueckschau.py` schickt deine eigene Claude-Code-Befehlshistorie durch die Bauaufsicht, lokal und ohne Netz. Bei 75.093 echten Befehlen aus 52 Arbeitstagen griff die erste Fassung 22 Mal pro Tag ein, fast immer zu Unrecht. Daraus ist die heutige Regel entstanden. Jetzt sind es 2,3 Eingriffe pro Tag, gut die Hälfte davon gewollte Rückfragen vor Veröffentlichungen. 481 weitere Befehle ließen sich nicht mehr beurteilen, weil es die Ordner oder Zweige nicht mehr gibt.
+
+**Mit und ohne Polier.** Fünf kleine Python-Aufgaben, gleiches Modell (Haiku), gleicher Auftrag:
+
+| Messung | Variante | Sofort grün | Korrekturrunden durch den Menschen | Kosten je Lauf (USD) |
+| --- | --- | ---: | ---: | ---: |
+| Tests liegen sichtbar im Projekt ([Details](messung/ergebnisse.md)) | ohne Polier | 15 von 15 | 0 | 0,0069 |
+| | mit Polier | 15 von 15 | 0 | 0,0071 |
+| Kriterien, die Claude nicht von selbst sucht ([Details](messung/ergebnisse-versteckt.md)) | ohne Polier | 8 von 10 | 2 | 0,0085 |
+| | mit Polier | 10 von 10 | 0 | 0,0070 |
+
+Ehrlich gelesen: Wo Claude die Tests ohnehin selbst ausführt, ändert Polier nichts und kostet fast nichts. Wo Kriterien gelten, die Claude nicht von selbst prüft, spart es die Runde, in der du den Fehler zurückmelden müsstest. Die Stichproben sind klein, und größere Aufgaben sind noch nicht gemessen.
+
+**Kosten im Kontext.** Polier belegt rund 195 Tokens je Anfrage (gemessen, vorher 711). Skizze, Statik und Kolonne stehen nur dann im Kontext, wenn du sie aufrufst. Der Gutachter läuft auf Sonnet. Die Fehlerausgabe der Abnahme ist auf rund 1.500 Tokens begrenzt. Hooks selbst kosten keine Tokens.
+
+## Grenzen
+
+Polier ist eine Leitplanke, kein Tresor.
+
+- Es erkennt nur, was es lesen kann. Programme mit eigenen Löschroutinen und Schlüssel ohne festes Muster, etwa ein beliebiges Passwort, rutschen durch.
+- Befehle, die du selbst mit `!` in der Sitzung tippst, prüft es nicht.
+- Der Schreibschutz gilt für die Werkzeuge Edit und Write, nicht für Umleitungen in der Shell.
+- Die Abnahme ist so gut wie ihre Kriterien. `/polier:statik` findet Kriterien, die immer grün sind.
 
 ## Voraussetzungen
 
-- Claude Code ab v2.1.295 (wegen `onFailure: "block"`)
-- Python 3.9 oder neuer, aufrufbar als `python3`. Nur Standardbibliothek, keine Pakete.
-- `git` im Pfad (für die Schranke Geheimnisse)
+- Claude Code ab v2.1.295
+- Python 3.9 oder neuer als `python3` oder `python`. Nur Standardbibliothek, keine Pakete.
+- `git`
 
-## Testen und Belege
-
-**Bauaufsicht:** 550 Fälle in `tests/faelle_*.jsonl`, 101 bis 160 je Schranke, davon gut ein Drittel Umgehungsversuche (Verschachtelung, Skripte, Inline-Code, base64, PowerShell). Alle grün, bei jedem Commit auf Ubuntu, macOS und Windows.
-
-**Mit und ohne Polier:** Fünf kleine Python-Aufgaben, je dreimal mit und ohne Plugin, Modell Haiku, gleiche Kopie und gleicher Auftrag ([Ergebnisse](messung/ergebnisse.md), [Skript](messung/messe.py)).
-
-| Variante | Abnahme grün | Tokens je Lauf | Kosten je Lauf (USD) | Runden |
-| --- | ---: | ---: | ---: | ---: |
-| ohne Polier | 15 von 15 | 251.324 | 0,0069 | 6,9 |
-| mit Polier | 15 von 15 | 244.218 | 0,0071 | 6,2 |
-
-Ehrlich gelesen: Bei kleinen Aufgaben mit sichtbaren Tests macht Polier keinen messbaren Unterschied. Claude führt die Tests dort auch ohne Plugin selbst aus, und die Unterschiede in Tokens und Kosten liegen im Rauschen. Gut ist: Polier kostet in diesem Fall fast nichts extra. Wo Claude ohne Polier unfertig aufhören würde, bei größeren Aufgaben, langen Sitzungen oder Kriterien jenseits der Unit-Tests, ist noch nicht gemessen. Das ist der nächste Messschritt. Hinweis: Diese Läufe hatten die globale `CLAUDE.md` der messenden Person geladen, also für beide Varianten dieselben Zusatzregeln. Seit v1.1.0 schottet `messe.py` die Läufe per Zusatz-Prompt ab.
+Zum Ausprobieren ohne Installation: `git clone https://github.com/zXPrImEz/polier.git`, dann `claude --plugin-dir ./polier`. In der Sitzung zeigt `/hooks` die Polier-Hooks.
 
 ## Entwicklung
 
@@ -95,17 +121,15 @@ python -m ruff format --check .
 python -m unittest discover -s tests
 ```
 
-Jede Schranke hat eine Fallsammlung `tests/faelle_<schranke>.jsonl` mit mindestens 100 Fällen: Befehl und erwartetes Urteil (`deny`, `ask` oder `allow`), dazu bei Bedarf Dateien und ein git-Zustand. Der Kopf von `tests/test_bauaufsicht.py` beschreibt das Format. Jeder Fehlalarm und jede gefundene Lücke wird ein neuer Fall.
+Jeder Fehlalarm und jede gefundene Lücke wird ein neuer Fall in `tests/faelle_<schranke>.jsonl`. Das Format beschreibt der Kopf von `tests/test_bauaufsicht.py`. Aufbau und Regeln stehen in [`AGENTS.md`](AGENTS.md).
 
-## Fahrplan
+## Stand
 
-| Phase | Inhalt | Stand |
-| --- | --- | --- |
-| 0 · Fundament | Repo, Plugin-Gerüst, Schranke Löschen | fertig |
-| 1 · Bauaufsicht | Schranken Geheimnisse, Deploy, Migration; Lücken schließen; Schattenlauf | fertig, Schattenlauf läuft |
-| 2 · Grundriss und Abnahme | Interview-Skill, `grundriss.md`, `abnahme.yaml`, Stop-Hook, Gutachter | fertig |
-| 3 · Skizze, Statik, v1.0 | Klickbarer HTML-Ablauf, Planprüfung, Messwerte, Release | fertig (v1.0.0) |
-| 4 · Bauleitung (optional) | Parallele Aufgaben in Git-Worktrees; Codex zurückgestellt | Kolonne fertig (v1.1.0) |
+Version 1.2. Bauaufsicht, Schreibschutz, Grundriss, Skizze, Statik, Abnahme, Gutachter und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zXPrImEz/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
+
+## In English
+
+Polier is a Claude Code plugin in German. It interviews you before building and writes a spec with machine-checkable acceptance criteria, blocks shell commands that would destroy uncommitted work, commit secrets, wipe databases or publish without asking, and keeps Claude from reporting "done" while any acceptance command fails. The guards are hooks, not prompts. Free, Apache-2.0, no telemetry, no network access.
 
 ## Lizenz
 

@@ -8,8 +8,8 @@
     {
       "name": "polier",
       "source": "./",
-      "description": "Bauplan, Bauaufsicht und Abnahme für Claude Code: plant mit dir, stoppt gefährliche Befehle und lässt Claude erst fertig melden, wenn deine Kriterien grün sind.",
-      "version": "1.1.0",
+      "description": "Der Vorarbeiter für Claude Code: schreibt mit dir einen Bauplan, stoppt Befehle, die ungesicherte Arbeit zerstören würden, und lässt Claude erst fertig melden, wenn deine Kriterien grün sind.",
+      "version": "1.2.0",
       "license": "Apache-2.0"
     }
   ]

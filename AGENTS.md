@@ -1,38 +1,44 @@
 # Polier
 
-Claude-Code-Plugin: Bauplan (Grundriss), Bauaufsicht (Hooks, die gefährliche Befehle stoppen) und Abnahme (Stop-Hook prüft Kriterien).
+Claude-Code-Plugin: Bauplan (Grundriss), Bauaufsicht (Hooks, die verlustträchtige Befehle stoppen) und Abnahme (Stop-Hook prüft Kriterien).
 
 ## Befehle
 
 ```bash
 python -m ruff check .                 # Lint
 python -m ruff format --check .        # Format
-python -m unittest discover -s tests   # Tests, inkl. aller Fallsammlungen
+python -m unittest discover -s tests   # Tests, inkl. aller Fallsammlungen (rund 2 Minuten)
 claude --plugin-dir .                  # Plugin in einer echten Sitzung ausprobieren
+claude plugin validate .               # Manifest, Hooks und Skills prüfen
+python messung/rueckschau.py           # Schranken über die eigene Befehlshistorie laufen lassen
 ```
 
-Alle drei Prüfungen müssen grün sein, bevor etwas nach `main` geht.
+Lint, Format und Tests müssen grün sein, bevor etwas nach `main` geht.
 
 ## Aufbau
 
-- `hooks/bauaufsicht.py`: Einstieg des `PreToolUse`-Hooks (Bash und PowerShell), fragt alle Schranken, wählt das schwerste Urteil, schreibt das Bautagebuch, kennt `POLIER_MODUS`.
-- `hooks/befehl.py`: zerlegt Befehle in `Teil`e und eingebetteten `Code`, auch aus `$(...)`, `bash -c`, Skripten und Heredocs.
-- `hooks/schranke_*.py`: je `NAME`, `URTEIL` (`deny`/`ask`), `AUSWEG` und eine oder mehrere von `pruefe_teil(teil)`, `pruefe_code(code)`, `pruefe_alle(teile, kontext)`; Rückgabe ist ein Grund oder `None`.
-- `hooks/abnahme_stop.py`: `Stop`-Hook. Führt `.polier/abnahme.yaml` aus, blockiert bei Rot (höchstens 3 Mal pro Sitzung), merkt sich den letzten grünen Stand in `.polier/abnahme_stand.json`, verlangt bei großen Änderungen einmal den Gutachter.
-- `skills/grundriss/`: Interview-Skill mit den Vorlagen für `grundriss.md` und `abnahme.yaml`.
-- `skills/skizze/`: klickbarer HTML-Ablauf aus dem Grundriss, Vorlage `vorlagen/skizze.html` (eine Datei, keine externen Ressourcen).
-- `skills/statik/`: Planprüfung; `statik.py` prüft das Mechanische, den Rest der Skill.
-- `skills/kolonne/`: Bauleitung; schneidet unabhängige Lose, startet je Los einen Subagenten mit `isolation: "worktree"`, mergt einzeln mit Abnahme.
-- `agents/gutachter.md`: kalter Prüf-Subagent, liest nur Diff und Grundriss.
-- `messung/`: `messe.py` misst die Aufgaben in `messung/aufgaben/` mit und ohne Plugin (kostet echte Tokens, nicht Teil der Tests); Ergebnisse in `messung/ergebnisse.md`.
-- `.claude-plugin/marketplace.json`: Marktplatz-Eintrag; Version mit `plugin.json` und `pyproject.toml` gleich halten. Prüfen mit `claude plugin validate .`.
+- `hooks/hooks.json`: verdrahtet `SessionStart`, `PreToolUse` (Bash/PowerShell und Edit/Write) und `Stop`.
+- `hooks/bauaufsicht.py`: Einstieg für Bash und PowerShell. Fragt alle Schranken, wählt das schwerste Urteil, schreibt das Bautagebuch, kennt `POLIER_MODUS`.
+- `hooks/befehl.py`: zerlegt Befehle in `Teil`e und eingebetteten `Code`, auch aus `$(...)`, `bash -c`, Skripten, Heredocs und PowerShell-Here-Strings. Löst Variablen aus derselben Zeile auf. Committete, unveränderte Skripte werden nicht durchsucht.
+- `hooks/schranke_*.py`: je `NAME`, `URTEIL` (Standardurteil), `AUSWEG` und eine oder mehrere von `pruefe_teil(teil)`, `pruefe_code(code)`, `pruefe_alle(teile, kontext)`. Rückgabe: `None`, ein Grund (bekommt das Standardurteil) oder `(urteil, grund)`.
+- `hooks/schranke_loeschen.py`: urteilt danach, ob ungesicherte Arbeit verloren ginge (`bewerte_ziel`), nicht nach der Form des Befehls.
+- `hooks/schreibschutz.py`: fragt nach bei Edit/Write auf `.env`, Schlüsseldateien, committete Abnahme und committete Migrationen.
+- `hooks/sitzungsstart.py`: kurzer Hinweis auf den Bauplan, nur wenn `.polier/grundriss.md` existiert.
+- `hooks/abnahme_stop.py`: führt `.polier/abnahme.yaml` aus, blockiert bei Rot (höchstens 3 Mal pro Sitzung), merkt sich den letzten grünen Stand, pausiert bei `.polier/grundriss.entwurf` und `.polier/kolonne.laeuft`, verlangt bei großen Änderungen einmal den Gutachter.
+- `skills/grundriss/`, `skills/skizze/`, `skills/statik/`, `skills/kolonne/`: die vier Skills. Nur `grundriss` darf das Modell von selbst aufrufen.
+- `agents/gutachter.md`: kalter Prüf-Subagent auf Sonnet, liest nur Diff und Grundriss.
+- `messung/`: `messe.py` (mit/ohne Plugin, kostet Tokens), `rueckschau.py` (Schranken über die lokale Befehlshistorie, kostenlos). Nicht Teil der Tests.
+- `.claude-plugin/`: `plugin.json` und `marketplace.json`. Version dort und in `pyproject.toml` gleich halten.
 
 ## Regeln
 
-- Hooks: Python 3.9+, nur Standardbibliothek. Stdin als UTF-8-Bytes lesen, JSON-Ausgabe als ASCII (Windows-Konsolen nutzen sonst cp1252).
-- Im Zweifel anhalten: unlesbare Eingaben enden mit Exit-Code 2, Schranken in `hooks.json` mit `"onFailure": "block"`.
-- Pfade in `hooks.json` immer über `${CLAUDE_PLUGIN_ROOT}` und in der Exec-Form mit `args`.
-- Jede Schranke hat eine Fallsammlung `tests/faelle_<schranke>.jsonl` mit mindestens 100 Fällen; jeder Fehlalarm und jede Lücke wird ein neuer Fall.
+- Hooks: Python 3.9+, nur Standardbibliothek, kein Netzwerk. Stdin als UTF-8-Bytes lesen, JSON-Ausgabe als ASCII (Windows-Konsolen nutzen sonst cp1252).
+- Urteile: `deny` nur, wenn ungesicherte Arbeit verloren ginge und Claude sie selbst sichern kann, oder bei Katastrophen. `ask`, wenn etwas nicht prüfbar ist. Im Zweifel `ask` statt `deny`, aber nie durchwinken.
+- Unlesbare Hook-Eingaben enden mit Exit-Code 2; die Bauaufsicht hat in `hooks.json` `"onFailure": "block"`.
+- Hook-Befehle in `hooks.json`: `python3 "…" || python "…"` mit `${CLAUDE_PLUGIN_ROOT}` in Anführungszeichen, damit Windows ohne `python3` und Pfade mit Leerzeichen funktionieren.
+- Kontext sparen: Skills, die nur per Befehl gebraucht werden, bekommen `disable-model-invocation: true`. Beschreibungen kurz halten. Was ein Hook erledigen kann, gehört nicht in einen Prompt. Nach Änderungen an Skills oder Agenten die Grundlast nachmessen (README, Abschnitt Belege).
+- Jede Schranke hat eine Fallsammlung `tests/faelle_<schranke>.jsonl` mit mindestens 100 Fällen; jeder Fehlalarm und jede Lücke wird ein neuer Fall. Vor größeren Änderungen an einer Schranke `messung/rueckschau.py` laufen lassen.
+- Test- und Messläufe mit `claude -p` nie mit Befehlen, die echten Schaden anrichten, falls der Hook versagt, und immer mit dem Abschottungs-Prompt aus `messung/messe.py`.
 - Keine echten oder echt aussehenden Schlüssel ins Repo: Testschlüssel nur als Platzhalter wie `<<AWS>>`, die der Test zur Laufzeit baut.
 - Sperrgründe sachlich formulieren und immer einen sicheren Ausweg nennen.
 - Keine Texte, Skill-Namen oder Begriffe aus Code Guardian oder precoder.ai übernehmen.
