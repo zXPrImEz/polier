@@ -17,6 +17,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -107,9 +108,9 @@ def baue_szene(name, ordner):
         schreibe(ordner, {"geaendert.txt": "neu\n", "notizen/idee.md": "Idee\n"})
 
 
-def baue_ordner(fall, ordner):
+def baue_ordner(fall, ordner, szenen):
     if fall.get("szene"):
-        baue_szene(fall["szene"], ordner)
+        shutil.copytree(szenen[fall["szene"]], ordner, dirs_exist_ok=True)
     if fall.get("git"):
         git_init(ordner)
     schreibe(ordner, fall.get("dateien"))
@@ -131,6 +132,18 @@ def urteil(fall, ordner):
 
 
 class Fallsammlungen(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Die Szenen entstehen einmal. Die Bauaufsicht liest nur, also teilen sich alle Fälle ohne eigene
+        # Dateien denselben Ordner; das spart rund 400 git-Aufrufe je Testlauf.
+        cls._szenen = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._szenen.cleanup)
+        cls.szenen = {}
+        for name in ("repo", "sauber"):
+            cls.szenen[name] = os.path.join(cls._szenen.name, name)
+            os.mkdir(cls.szenen[name])
+            baue_szene(name, cls.szenen[name])
+
     def test_alle_faelle(self):
         dateien = sorted((WURZEL / "tests").glob("faelle_*.jsonl"))
         self.assertTrue(dateien)
@@ -140,9 +153,12 @@ class Fallsammlungen(unittest.TestCase):
                 self.assertGreaterEqual(len(faelle), MINDESTENS)
             for nummer, fall in enumerate(faelle, 1):
                 with self.subTest(sammlung=datei.name, nummer=nummer, befehl=fall["befehl"]):
-                    with tempfile.TemporaryDirectory() as ordner:
-                        baue_ordner(fall, ordner)
-                        ergebnis, schranke, grund = urteil(fall, ordner)
+                    if fall.get("szene") and not any(fall.get(k) for k in ("dateien", "git", "aenderungen")):
+                        ergebnis, schranke, grund = urteil(fall, self.szenen[fall["szene"]])
+                    else:
+                        with tempfile.TemporaryDirectory() as ordner:
+                            baue_ordner(fall, ordner, self.szenen)
+                            ergebnis, schranke, grund = urteil(fall, ordner)
                     self.assertEqual(ergebnis, fall["urteil"], f"{schranke}: {grund}")
 
 

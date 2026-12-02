@@ -16,6 +16,7 @@ import schranke_geheimnisse
 import schranke_loeschen
 import schranke_migration
 from befehl import Code, Teil, zerlege
+from tagebuch import ins_bautagebuch
 
 SCHRANKEN = [schranke_loeschen, schranke_geheimnisse, schranke_migration, schranke_deploy]
 WERKZEUGE = {"Bash", "PowerShell"}
@@ -52,16 +53,6 @@ def entscheide(daten):
             befunde.append({"urteil": urteil, "schranke": schranke.NAME, "grund": grund, "ausweg": schranke.AUSWEG})
     befunde.sort(key=lambda b: b["urteil"] != "deny")
     return befunde[0] if befunde else None
-
-
-def ins_bautagebuch(eintrag, cwd):
-    ordner = os.path.join(os.environ.get("CLAUDE_PROJECT_DIR") or cwd, ".polier")
-    try:
-        os.makedirs(ordner, exist_ok=True)
-        with open(os.path.join(ordner, "bautagebuch.jsonl"), "a", encoding="utf-8") as f:
-            f.write(json.dumps(eintrag, ensure_ascii=False) + "\n")
-    except OSError:
-        pass  # Protokoll ist nett, aber kein Grund zum Durchwinken
 
 
 def main():

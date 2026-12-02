@@ -7,13 +7,9 @@ Nur Python-Standardbibliothek.
 
 from __future__ import annotations
 
-import base64
-import binascii
 import os
 import re
 import shlex
-import subprocess
-from dataclasses import dataclass, field
 
 MAX_TIEFE = 4
 MAX_DATEI = 512 * 1024
@@ -52,26 +48,35 @@ SPRACHEN.update({".cjs": "js", ".ts": "js", ".pl": "perl", ".rb": "ruby", ".php"
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][\w.-]*)\2")
 
 
-@dataclass
 class Teil:
     """Ein einfacher Befehl. woerter ist None, wenn er sich nicht eindeutig lesen lässt."""
 
-    roh: str
-    woerter: list[str] | None
-    prog: str
-    cwd: str
-    heredoc: str = ""
-    herkunft: str = ""
-    variablen: dict = field(default_factory=dict)
+    __slots__ = ("roh", "woerter", "prog", "cwd", "heredoc", "herkunft", "variablen")
+
+    def __init__(self, roh, woerter, prog, cwd, heredoc="", herkunft="", variablen=None):
+        self.roh, self.woerter, self.prog, self.cwd = roh, woerter, prog, cwd
+        self.heredoc, self.herkunft = heredoc, herkunft
+        self.variablen = {} if variablen is None else variablen
 
 
-@dataclass
 class Code:
     """Eingebetteter Programmcode, z. B. aus python -c oder einer .py-Datei."""
 
-    text: str
-    herkunft: str
-    sprache: str = ""
+    __slots__ = ("text", "herkunft", "sprache")
+
+    def __init__(self, text, herkunft, sprache=""):
+        self.text, self.herkunft, self.sprache = text, herkunft, sprache
+
+
+def git(ordner, *args, timeout=5):
+    """Führt git aus und gibt (Exit-Code, Ausgabe) zurück; 99, wenn git nicht läuft."""
+    import subprocess  # erst hier: der Import kostet sonst bei jedem Hook-Start Zeit
+
+    try:
+        r = subprocess.run(["git", *args], cwd=ordner, capture_output=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return 99, ""
+    return r.returncode, r.stdout.decode("utf-8", "replace")
 
 
 def norm(pfad):
@@ -110,13 +115,10 @@ def setze_ein(text, variablen):
 def versioniert_und_unveraendert(pfad):
     """True, wenn die Datei in Git liegt und seit dem letzten Commit nicht angefasst wurde."""
     ordner, name = os.path.dirname(pfad) or ".", os.path.basename(pfad)
-    try:
-        for befehl in (["ls-files", "--error-unmatch", "--", name], ["diff", "--quiet", "HEAD", "--", name]):
-            if subprocess.run(["git", *befehl], cwd=ordner, capture_output=True, timeout=5).returncode != 0:
-                return False
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return True
+    return all(
+        git(ordner, *befehl)[0] == 0
+        for befehl in (["ls-files", "--error-unmatch", "--", name], ["diff", "--quiet", "HEAD", "--", name])
+    )
 
 
 ZEICHENKETTE = re.compile(
@@ -447,9 +449,11 @@ def _powershell(args, kontext, tiefe, teil):
             yield from zerlege(" ".join(rest), kontext, tiefe + 1, teil.herkunft)
             return
         if a in ("-encodedcommand", "-enc", "-e", "-ec") and rest:
+            import base64  # selten gebraucht, deshalb erst hier
+
             try:
                 klar = base64.b64decode(rest[0]).decode("utf-16-le")
-            except (binascii.Error, ValueError):
+            except ValueError:  # binascii.Error ist ein ValueError
                 yield Teil(teil.roh, None, teil.prog, kontext["cwd"], herkunft="unlesbarer -EncodedCommand")
                 return
             yield from zerlege(klar.replace("\\", "/"), kontext, tiefe + 1, teil.herkunft)

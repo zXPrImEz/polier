@@ -16,25 +16,33 @@ import re
 import sys
 import time
 
-from bauaufsicht import ins_bautagebuch
-from befehl import versioniert_und_unveraendert
-from schranke_geheimnisse import heikle_datei
+from tagebuch import ins_bautagebuch
 
+SCHLUESSEL = re.compile(r"\.(key|p12|pfx|jks|keystore)$")
 MIGRATION = re.compile(r"(^|/)(migrations?|migrate|db/migrate|alembic/versions)/[^/]+$", re.I)
 
 
 def pruefe(pfad):
     """Gibt (regel, grund) zurück, wenn das Schreiben nach pfad eine Rückfrage braucht."""
     name = pfad.replace("\\", "/")
+    kurz = name.rsplit("/", 1)[-1].lower()
+    abnahme, migration = name.endswith(".polier/abnahme.yaml"), MIGRATION.search(name)
+    if not (abnahme or migration or kurz.startswith((".env", "id_", ".netrc", ".pypirc")) or SCHLUESSEL.search(kurz)):
+        return None  # der Normalfall: sofort fertig, ohne die Schranken oder git zu laden
+    from schranke_geheimnisse import heikle_datei
+
     art = heikle_datei(name)
     if art:
         return "Geheimnisse", f"{os.path.basename(name)} ist eine {art} und enthält meist Zugangsdaten"
-    versioniert = os.path.isfile(pfad) and versioniert_und_unveraendert(pfad)
-    if name.endswith(".polier/abnahme.yaml") and versioniert:
+    if not (abnahme or migration) or not os.path.isfile(pfad):
+        return None
+    from befehl import versioniert_und_unveraendert
+
+    if not versioniert_und_unveraendert(pfad):
+        return None
+    if abnahme:
         return "Abnahme", "die committeten Abnahmekriterien würden geändert"
-    if MIGRATION.search(name) and versioniert:
-        return "Migration", "eine bereits committete Migration würde geändert; üblich ist eine neue Migration"
-    return None
+    return "Migration", "eine bereits committete Migration würde geändert; üblich ist eine neue Migration"
 
 
 def main():

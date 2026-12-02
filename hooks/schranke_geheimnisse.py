@@ -2,9 +2,8 @@
 
 import os
 import re
-import subprocess
 
-from befehl import git_unterbefehl
+from befehl import git, git_unterbefehl
 
 NAME = "Geheimnisse"
 URTEIL = "deny"
@@ -41,11 +40,8 @@ def heikle_datei(pfad):
 
 
 def _git(cwd, *args):
-    try:
-        r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
+    code, ausgabe = git(cwd, *args)
+    return ausgabe if code == 0 else ""
 
 
 def _neue_zeilen(diff):

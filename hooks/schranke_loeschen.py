@@ -8,14 +8,13 @@ ask      Ziel lässt sich nicht auflösen oder liegt außerhalb von Git: ein Men
 
 import os
 import re
-import subprocess
-import tempfile
 
 from befehl import (
     INTERPRETER,
     POWERSHELLS,
     SHELLS,
     basis,
+    git,
     git_unterbefehl,
     kurzflags,
     norm,
@@ -81,7 +80,9 @@ def _schluessel(pfad):
 
 
 def _temp_wurzeln():
-    kandidaten = {tempfile.gettempdir(), "/tmp", "/var/tmp"} | {os.environ.get(n) for n in ("TMPDIR", "TEMP", "TMP")}
+    """Temp-Ordner aus der Umgebung, kurz und lang geschrieben (Windows kürzt Benutzernamen zu MAXMUS~1)."""
+    kandidaten = {"/tmp", "/var/tmp"} | {os.environ.get(n) for n in ("TMPDIR", "TEMP", "TMP")}
+    kandidaten |= {os.path.realpath(k) for k in kandidaten if k and os.path.isdir(k)}
     return sorted(_schluessel(k) for k in kandidaten if k)
 
 
@@ -91,14 +92,6 @@ TEMP_WURZELN = _temp_wurzeln()
 def _unter(pfad, wurzel):
     """True, wenn pfad gleich wurzel ist oder darin liegt."""
     return pfad == wurzel or pfad.startswith(wurzel + "/")
-
-
-def _git(ordner, *args):
-    try:
-        r = subprocess.run(["git", *args], cwd=ordner, capture_output=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return 99, ""
-    return r.returncode, r.stdout.decode("utf-8", "replace")
 
 
 def _bestehender_ordner(pfad):
@@ -155,18 +148,18 @@ def bewerte_ziel(ziel, teil):
     if os.path.isdir(os.path.join(pfad, ".git")):
         return "deny", f"{ziel} enthält ein Git-Repository samt Versionsgeschichte"
     ordner = _bestehender_ordner(pfad if os.path.isdir(pfad) else os.path.dirname(pfad))
-    code, wurzel = _git(ordner, "rev-parse", "--show-toplevel") if ordner else (99, "")
+    code, wurzel = git(ordner, "rev-parse", "--show-toplevel") if ordner else (99, "")
     if code != 0 and not vorhanden:
         return "ask", f"{ziel} existiert nicht mehr und lässt sich nicht einschätzen"
     if code != 0:
         return "ask", f"{ziel} liegt in keinem Git-Repository und lässt sich nicht wiederherstellen"
-    if _git(ordner, "check-ignore", "-q", "--", pfad)[0] == 0:
+    if git(ordner, "check-ignore", "-q", "--", pfad)[0] == 0:
         if DATEN.search(os.path.relpath(pfad, wurzel.strip()).replace("\\", "/")):
             return "ask", f"{ziel} ist von Git ignoriert, sieht aber nach lokalen Daten oder Geheimnissen aus"
         return None  # Build-Ergebnisse und Abhängigkeiten lassen sich neu erzeugen
     if not vorhanden:
         return "ask", f"{ziel} existiert nicht mehr und lässt sich nicht einschätzen"
-    code, aenderungen = _git(ordner, "status", "--porcelain", "--", pfad)
+    code, aenderungen = git(ordner, "status", "--porcelain", "--", pfad)
     if code == 0 and not aenderungen.strip():
         return None  # alles darin ist committet und per git wiederherstellbar
     return "deny", f"{ziel} enthält Änderungen oder neue Dateien, die noch nicht committet sind"
@@ -249,7 +242,7 @@ def _find(teil, args):
         return None
     namen = [args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-name", "-iname")]
     ordner = _bestehender_ordner(teil.cwd)
-    if namen and ordner and all(_git(ordner, "check-ignore", "-q", "--", n.replace("*", "x"))[0] == 0 for n in namen):
+    if namen and ordner and all(git(ordner, "check-ignore", "-q", "--", n.replace("*", "x"))[0] == 0 for n in namen):
         return None  # sucht nur nach Dateien, die Git ohnehin ignoriert, z. B. *.pyc
     return ("deny" if befund[0] == "deny" and not namen else "ask"), f"find löscht Dateien in Massen: {befund[1]}"
 
@@ -257,8 +250,8 @@ def _find(teil, args):
 def _zweig_enthalten(cwd, zweig):
     """True, wenn ein Hauptzweig schon alles enthält, auch nach Rebase- oder Squash-Merge."""
     for ziel in HAUPTZWEIGE:
-        code, baum = _git(cwd, "merge-tree", "--write-tree", ziel, zweig)
-        if code == 0 and baum.split() and baum.split()[0] == _git(cwd, "rev-parse", f"{ziel}^{{tree}}")[1].strip():
+        code, baum = git(cwd, "merge-tree", "--write-tree", ziel, zweig)
+        if code == 0 and baum.split() and baum.split()[0] == git(cwd, "rev-parse", f"{ziel}^{{tree}}")[1].strip():
             return True
     return False
 
@@ -292,24 +285,24 @@ def _git_befehl(teil):
         if FEHLENDES_IST_HARMLOS:
             return None  # im fehlenden Ordner scheitert git von selbst
         return "ask", f"git {sub}: der Ordner existiert nicht mehr und lässt sich nicht einschätzen"
-    if art == "reset" and _git(cwd, "diff", "--quiet", "HEAD")[0] == 1:
+    if art == "reset" and git(cwd, "diff", "--quiet", "HEAD")[0] == 1:
         return "git reset --hard verwirft Änderungen, die noch nicht committet sind"
-    if art == "verwerfen" and _git(cwd, "diff", "--quiet", "HEAD", "--", ".")[0] == 1:
+    if art == "verwerfen" and git(cwd, "diff", "--quiet", "HEAD", "--", ".")[0] == 1:
         return f"git {sub} . verwirft Änderungen, die noch nicht committet sind"
     if art == "clean" and "x" in kurz:
         return "ask", "git clean -x löscht auch ignorierte Dateien wie .env"
-    if art == "clean" and "X" not in kurz and _git(cwd, "ls-files", "--others", "--exclude-standard")[1].strip():
+    if art == "clean" and "X" not in kurz and git(cwd, "ls-files", "--others", "--exclude-standard")[1].strip():
         return "git clean -f löscht neue Dateien, die noch nicht committet sind"
     if art == "push":
         refs = [a for a in rest if not a.startswith("-")][1:]
-        aktuell = _git(cwd, "rev-parse", "--abbrev-ref", "HEAD")[1].strip()
+        aktuell = git(cwd, "rev-parse", "--abbrev-ref", "HEAD")[1].strip()
         haupt = any(re.search(r"(^|[:/+])(main|master)$", r) for r in refs)
         if haupt or (not refs and aktuell in ("main", "master", "")):
             return "git push --force auf den Hauptzweig überschreibt fremde Arbeit auf dem Server"
         return "ask", "git push --force überschreibt den Stand auf dem Server"
     if art == "branch":
         for zweig in [a for a in rest if not a.startswith("-")]:
-            if _git(cwd, "rev-parse", "--verify", "-q", f"refs/heads/{zweig}")[0] != 0:
+            if git(cwd, "rev-parse", "--verify", "-q", f"refs/heads/{zweig}")[0] != 0:
                 if FEHLENDES_IST_HARMLOS:
                     continue  # den Zweig gibt es nicht, git meldet das selbst
                 return "ask", f"git branch -D {zweig}: der Zweig existiert nicht mehr und lässt sich nicht einschätzen"

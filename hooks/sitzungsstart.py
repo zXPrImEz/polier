@@ -10,13 +10,13 @@ import json
 import os
 import sys
 
-from abnahme_stop import Unlesbar, lies_kriterien
-
 
 def hinweis(projekt):
     ordner = os.path.join(projekt, ".polier")
     if not os.path.isfile(os.path.join(ordner, "grundriss.md")):
         return None
+    from abnahme_stop import Unlesbar, lies_kriterien  # erst hier: ohne Bauplan ist der Hook sofort fertig
+
     text = "Hinweis von Polier: Für dieses Projekt gibt es einen Bauplan in .polier/grundriss.md."
     try:
         with open(os.path.join(ordner, "abnahme.yaml"), encoding="utf-8") as f:
