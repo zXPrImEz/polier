@@ -1,0 +1,16 @@
+{
+  "name": "polier",
+  "description": "Polier: Bauplan, Bauaufsicht und Abnahme für Claude Code.",
+  "owner": {
+    "name": "zXPrImEz"
+  },
+  "plugins": [
+    {
+      "name": "polier",
+      "source": "./",
+      "description": "Bauplan, Bauaufsicht und Abnahme für Claude Code: plant mit dir, stoppt gefährliche Befehle und lässt Claude erst fertig melden, wenn deine Kriterien grün sind.",
+      "version": "1.0.0",
+      "license": "Apache-2.0"
+    }
+  ]
+}

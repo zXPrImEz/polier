@@ -20,7 +20,11 @@ Alle drei Prüfungen müssen grün sein, bevor etwas nach `main` geht.
 - `hooks/schranke_*.py`: je `NAME`, `URTEIL` (`deny`/`ask`), `AUSWEG` und eine oder mehrere von `pruefe_teil(teil)`, `pruefe_code(code)`, `pruefe_alle(teile, kontext)`; Rückgabe ist ein Grund oder `None`.
 - `hooks/abnahme_stop.py`: `Stop`-Hook. Führt `.polier/abnahme.yaml` aus, blockiert bei Rot (höchstens 3 Mal pro Sitzung), merkt sich den letzten grünen Stand in `.polier/abnahme_stand.json`, verlangt bei großen Änderungen einmal den Gutachter.
 - `skills/grundriss/`: Interview-Skill mit den Vorlagen für `grundriss.md` und `abnahme.yaml`.
+- `skills/skizze/`: klickbarer HTML-Ablauf aus dem Grundriss, Vorlage `vorlagen/skizze.html` (eine Datei, keine externen Ressourcen).
+- `skills/statik/`: Planprüfung; `statik.py` prüft das Mechanische, den Rest der Skill.
 - `agents/gutachter.md`: kalter Prüf-Subagent, liest nur Diff und Grundriss.
+- `messung/`: `messe.py` misst die Aufgaben in `messung/aufgaben/` mit und ohne Plugin (kostet echte Tokens, nicht Teil der Tests); Ergebnisse in `messung/ergebnisse.md`.
+- `.claude-plugin/marketplace.json`: Marktplatz-Eintrag; Version mit `plugin.json` und `pyproject.toml` gleich halten. Prüfen mit `claude plugin validate .`.
 
 ## Regeln
 
