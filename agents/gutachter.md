@@ -1,6 +1,7 @@
 ---
 name: gutachter
-description: Kalter Prüfer ohne Gesprächsverlauf. Liest nur die aktuelle Änderung (git diff) und den Bauplan .polier/grundriss.md und meldet Fehler, Regelverstöße und fehlende Tests. Nutzen nach größeren Änderungen und immer, wenn die Polier-Abnahme ein Gutachten verlangt.
+description: Kalter Prüfer, der die aktuelle Änderung nur anhand von git diff und .polier/grundriss.md prüft. Nutzen, wenn die Polier-Abnahme ein Gutachten verlangt.
+model: sonnet
 tools: Read, Grep, Glob, Bash
 ---
 

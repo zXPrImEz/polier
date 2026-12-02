@@ -1,6 +1,7 @@
 ---
 name: kolonne
-description: Verteilt unabhängige Aufgaben aus dem Grundriss auf bis zu N Subagenten, die parallel in eigenen Git-Worktrees bauen, und führt die Ergebnisse geprüft zusammen. Nutzen bei /polier:kolonne N oder wenn mehrere voneinander unabhängige Teile gleichzeitig gebaut werden sollen.
+description: Baut unabhängige Lose parallel in eigenen Git-Worktrees und führt sie geprüft zusammen.
+disable-model-invocation: true
 argument-hint: "[Anzahl, Standard 3]"
 ---
 
@@ -39,7 +40,7 @@ Zeig die Tabelle und frag, ob gestartet werden soll. Hat die Person den Start sc
 
 Lege zuerst die leere Datei `.polier/kolonne.laeuft` an. Solange sie existiert (höchstens zwei Stunden), wartet der Abnahme-Hook, statt die unfertige Kolonne als rot zu werten.
 
-Starte dann alle Lose **in einer einzigen Nachricht**, je Los einen Aufruf des Agent-Werkzeugs mit `isolation: "worktree"` und `subagent_type: "general-purpose"`. Jeder Subagent bekommt nur seinen Auftrag, nicht das Gespräch. Vorlage für den Auftrag:
+Starte dann alle Lose **in einer einzigen Nachricht**, je Los einen Aufruf des Agent-Werkzeugs mit `isolation: "worktree"` und `subagent_type: "general-purpose"`. Jeder Subagent bekommt nur seinen Auftrag, nicht das Gespräch. Für klar umrissene Lose reicht `model: "sonnet"`, das spart Tokens. Nur knifflige Lose brauchen das Hauptmodell. Vorlage für den Auftrag:
 
 > Du baust Los {n} von Polier-Kolonne in einem eigenen Git-Worktree.
 > Auftrag: {Was}.

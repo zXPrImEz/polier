@@ -1,6 +1,7 @@
 ---
 name: statik
-description: Prüft den Bauplan .polier/grundriss.md und .polier/abnahme.yaml auf Lücken und Widersprüche, bevor gebaut wird, etwa Rollen ohne Rechte, Abläufe ohne Ende und Regeln ohne Abnahmekriterium. Nutzen nach einem Grundriss, vor größeren Bauschritten oder bei /polier:statik.
+description: Prüft Bauplan und Abnahmekriterien in .polier/ auf Lücken und Widersprüche.
+disable-model-invocation: true
 ---
 
 # Statik

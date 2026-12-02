@@ -136,14 +136,17 @@ class StopHook(unittest.TestCase):
         (self.projekt / "gross.py").write_text("x = 2\n" * 200, encoding="utf-8")
         self.assertIn("grün", self.stop()["systemMessage"])  # pro Sitzung nur einmal
 
-    def test_laufende_kolonne_haelt_die_abnahme_an(self):
+    def test_markierungen_halten_die_abnahme_an(self):
         self.abnahme(ROT)
-        markierung = self.projekt / ".polier" / "kolonne.laeuft"
-        markierung.write_text("", encoding="utf-8")
-        self.assertIsNone(self.stop())
-        alt = time.time() - 3 * 3600
-        os.utime(markierung, (alt, alt))
-        self.assertEqual(self.stop()["decision"], "block")  # vergessene Markierung gilt nicht ewig
+        for name in ("kolonne.laeuft", "grundriss.entwurf"):
+            with self.subTest(markierung=name):
+                markierung = self.projekt / ".polier" / name
+                markierung.write_text("", encoding="utf-8")
+                self.assertIsNone(self.stop(sitzung=name))
+                alt = time.time() - 3 * 3600
+                os.utime(markierung, (alt, alt))
+                self.assertEqual(self.stop(sitzung=name)["decision"], "block")  # gilt nicht ewig
+                markierung.unlink()
 
     def test_bautagebuch_protokolliert(self):
         self.abnahme(ROT)

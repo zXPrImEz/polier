@@ -1,6 +1,7 @@
 ---
 name: skizze
-description: Baut aus .polier/grundriss.md einen klickbaren Ablauf als eine einzige HTML-Datei (.polier/skizze.html), damit man die Idee ausprobieren kann, bevor Code entsteht. Nutzen nach einem Grundriss oder bei /polier:skizze.
+description: Baut aus .polier/grundriss.md einen klickbaren Ablauf als eine HTML-Datei.
+disable-model-invocation: true
 ---
 
 # Skizze
