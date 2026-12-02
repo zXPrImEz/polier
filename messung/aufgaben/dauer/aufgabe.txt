@@ -1,0 +1,1 @@
+Implementiere parse_dauer in zeit.py. Die Funktion liest Angaben wie "1h30m" und gibt die Dauer in Sekunden zurück.
