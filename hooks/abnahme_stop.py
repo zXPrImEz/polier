@@ -7,15 +7,13 @@ Bei großen Änderungen verlangt er einmal pro Sitzung ein Gutachten des Subagen
 Nur Python-Standardbibliothek.
 """
 
-import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 
-from bauaufsicht import ins_bautagebuch
+from tagebuch import ins_bautagebuch
 
 MAX_VERSUCHE = 3
 STANDARD_TIMEOUT = 300
@@ -69,6 +67,8 @@ def lies_kriterien(text):
 
 
 def _git(projekt, *args):
+    import subprocess  # erst hier: in Projekten ohne Abnahme soll der Hook sofort fertig sein
+
     try:
         r = subprocess.run(["git", *args], cwd=projekt, capture_output=True, timeout=20)
     except (OSError, subprocess.SubprocessError):
@@ -81,6 +81,8 @@ def fingerabdruck(projekt):
     status = _git(projekt, "status", "--porcelain=v1", "-z", "--", *OHNE_PROTOKOLL)
     if status is None:
         return None
+    import hashlib
+
     h = hashlib.sha256(status)
     h.update(_git(projekt, "diff", "HEAD", "--no-color", "--no-ext-diff", "--", *OHNE_PROTOKOLL) or b"")
     neue = _git(projekt, "ls-files", "--others", "--exclude-standard", "-z", "--", *OHNE_PROTOKOLL) or b""
@@ -108,6 +110,8 @@ def geaenderte_zeilen(projekt):
 
 def pruefe(kriterium, projekt):
     """Führt ein Kriterium aus. Gibt (grün?, letzte Ausgabezeilen) zurück."""
+    import subprocess
+
     try:
         # Der Befehl stammt aus der abnahme.yaml des Projekts, wie ein npm-Skript; deshalb über die Shell.
         r = subprocess.run(
@@ -154,6 +158,7 @@ def lade_stand(pfad):
 def speichere_stand(pfad, stand):
     stand["rot"] = dict(list(stand.get("rot", {}).items())[-20:])
     stand["gutachten"] = stand.get("gutachten", [])[-20:]
+    stand["belege"] = stand.get("belege", [])[-20:]
     try:
         with open(pfad, "w", encoding="utf-8") as f:
             json.dump(stand, f)
@@ -191,6 +196,7 @@ def entscheide(daten, projekt):
     stand = lade_stand(stand_pfad)
     fp = fingerabdruck(projekt)
     if fp and fp == stand.get("gruen"):
+        daten["abnahme_gruen"] = True  # seit der letzten grünen Abnahme hat sich nichts geändert
         return None
 
     try:
@@ -239,7 +245,59 @@ def entscheide(daten, projekt):
             ".polier/grundriss.md zu prüfen, keine Zusammenfassung des Gesprächs. Behebe, was er als Fehler meldet.",
         }
     speichere_stand(stand_pfad, stand)
+    daten["abnahme_gruen"] = True
     return {"systemMessage": f"Polier-Abnahme grün: {len(kriterien)} von {len(kriterien)} Kriterien erfüllt."}
+
+
+def mit_belegen(daten, projekt, antwort):
+    """Prüft Claudes Schlussnachricht auf Aussagen ohne Beleg, sofern nicht schon die Abnahme blockiert.
+
+    Beim ersten Fund in einer Sitzung muss Claude nachliefern oder die Aussage korrigieren. Danach geht nur noch
+    eine Meldung an den Menschen, damit eine falsche Erkennung niemanden in eine Schleife zwingt.
+    """
+    if antwort and antwort.get("decision") == "block":
+        return antwort
+    import belege
+
+    funde = belege.pruefe(
+        daten.get("last_assistant_message"),
+        daten.get("transcript_path"),
+        projekt,
+        daten.get("cwd"),
+        bool(daten.get("abnahme_gruen")),
+    )
+    if not funde:
+        return antwort
+    modus = os.environ.get("POLIER_MODUS", "scharf").lower()
+    for art, satz, fehlt in funde:
+        ins_bautagebuch(
+            {
+                "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "beleg": "fehlt",
+                "art": art,
+                "aussage": satz,
+                "fehlt": fehlt,
+                "modus": modus,
+            },
+            projekt,
+        )
+    if modus == "schatten":
+        return antwort
+    sitzung = str(daten.get("session_id", "ohne-sitzung"))
+    stand_pfad = os.path.join(projekt, ".polier", "abnahme_stand.json")
+    stand = lade_stand(stand_pfad)
+    if sitzung in stand.get("belege", []):
+        kurz = "; ".join(f"{art} ({fehlt})" for art, _, fehlt in funde)
+        text = f"{(antwort or {}).get('systemMessage', '')} Polier: Aussage ohne Beleg: {kurz}.".strip()
+        return {"systemMessage": text}
+    stand.setdefault("belege", []).append(sitzung)
+    speichere_stand(stand_pfad, stand)
+    liste = "\n".join(f'- {art}: "{satz}" ({fehlt})' for art, satz, fehlt in funde)
+    return {
+        "decision": "block",
+        "reason": f"Polier-Belege: Für diese Aussagen gibt es keinen Beleg:\n{liste}\n\nFühre den passenden "
+        "Befehl aus und nenne sein Ergebnis, oder korrigiere die Aussage. Behaupte nichts, was du nicht geprüft hast.",
+    }
 
 
 def main():
@@ -250,7 +308,7 @@ def main():
     except ValueError:
         sys.exit(0)  # ohne lesbare Eingabe lieber Claude aufhören lassen als endlos blockieren
     projekt = os.environ.get("CLAUDE_PROJECT_DIR") or daten.get("cwd") or os.getcwd()
-    antwort = entscheide(daten, projekt)
+    antwort = mit_belegen(daten, projekt, entscheide(daten, projekt))
     if antwort:
         print(json.dumps(antwort))  # ASCII-JSON, egal welche Konsole
     sys.exit(0)
