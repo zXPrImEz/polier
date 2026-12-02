@@ -18,6 +18,9 @@ Alle drei Prüfungen müssen grün sein, bevor etwas nach `main` geht.
 - `hooks/bauaufsicht.py`: Einstieg des `PreToolUse`-Hooks (Bash und PowerShell), fragt alle Schranken, wählt das schwerste Urteil, schreibt das Bautagebuch, kennt `POLIER_MODUS`.
 - `hooks/befehl.py`: zerlegt Befehle in `Teil`e und eingebetteten `Code`, auch aus `$(...)`, `bash -c`, Skripten und Heredocs.
 - `hooks/schranke_*.py`: je `NAME`, `URTEIL` (`deny`/`ask`), `AUSWEG` und eine oder mehrere von `pruefe_teil(teil)`, `pruefe_code(code)`, `pruefe_alle(teile, kontext)`; Rückgabe ist ein Grund oder `None`.
+- `hooks/abnahme_stop.py`: `Stop`-Hook. Führt `.polier/abnahme.yaml` aus, blockiert bei Rot (höchstens 3 Mal pro Sitzung), merkt sich den letzten grünen Stand in `.polier/abnahme_stand.json`, verlangt bei großen Änderungen einmal den Gutachter.
+- `skills/grundriss/`: Interview-Skill mit den Vorlagen für `grundriss.md` und `abnahme.yaml`.
+- `agents/gutachter.md`: kalter Prüf-Subagent, liest nur Diff und Grundriss.
 
 ## Regeln
 

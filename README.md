@@ -2,9 +2,28 @@
 
 Polier ist ein Plugin für [Claude Code](https://code.claude.com/docs/en/plugins). Ein Polier ist auf der Baustelle der Vorarbeiter: Er kennt den Plan, passt beim Bauen auf und nimmt die Arbeit ab. Genau das soll Polier für Claude Code tun.
 
-**Stand: Version 0.2, Phase 1.** Die Bauaufsicht mit vier Schranken ist fertig. Grundriss und Abnahme folgen, siehe [Fahrplan](#fahrplan).
+**Stand: Version 0.3, Phase 2.** Bauaufsicht, Grundriss, Abnahme und Gutachter sind da. Skizze und Statik folgen, siehe [Fahrplan](#fahrplan).
 
-## Was schon geht: die Bauaufsicht
+## So arbeitet Polier
+
+1. **Grundriss** (`/polier:grundriss`): Claude klärt die Idee im Interview, eine Frage nach der anderen, und schreibt `.polier/grundriss.md` (Ziel, Rollen, Abläufe, Regeln, was nicht dazugehört) und `.polier/abnahme.yaml` (Befehle, die grün sein müssen). Gebaut wird erst nach deinem Ja.
+2. **Bauaufsicht**: Während Claude baut, stoppen vier Schranken gefährliche Befehle (unten).
+3. **Abnahme**: Will Claude aufhören, führt ein `Stop`-Hook jeden Befehl aus `.polier/abnahme.yaml` aus. Ist einer rot, muss Claude weiterarbeiten und bekommt die Fehlerausgabe. Nach drei roten Versuchen in einer Sitzung entscheidest du. Hat sich seit der letzten grünen Abnahme nichts geändert, wird nicht neu geprüft.
+4. **Gutachter**: Ist die Änderung groß (ab 150 geänderten Zeilen), verlangt die Abnahme einmal pro Sitzung ein Gutachten des Subagenten `gutachter`. Er sieht nur Diff und Grundriss, nicht das Gespräch, und meldet Regelverstöße, Fehler und fehlende Tests.
+
+Grundriss und Abnahme gehören ins Repo des Projekts. `.polier/bautagebuch.jsonl` und `.polier/abnahme_stand.json` sind Protokolle und kommen in die `.gitignore`.
+
+```yaml
+# .polier/abnahme.yaml
+kriterien:
+  - name: Tests
+    befehl: npm test
+  - name: Build
+    befehl: npm run build
+    timeout: 600
+```
+
+## Die Bauaufsicht
 
 Ein `PreToolUse`-Hook liest jeden Befehl, den Claude im Bash- oder PowerShell-Werkzeug ausführen will, bevor er läuft. Vier Schranken prüfen ihn:
 
