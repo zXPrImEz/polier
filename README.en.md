@@ -26,8 +26,8 @@ Claude wants to delete a folder that contains work that is not committed yet:
 ```
 $ rm -rf notes
 Polier gate Delete: rm deletes whole folders: notes contains changes or new
-files that are not committed yet. Safe way: commit the unsaved work first
-or save it with 'git stash -u', then the command is allowed.
+files that are not committed yet. Safe alternative: Commit uncommitted work
+first or save it with 'git stash -u', then the command is allowed.
 ```
 
 Claude saves the work and carries on. `rm -rf build` in the same project, on the other hand, runs without a prompt, because Git ignores the folder and it can be regenerated.
