@@ -5,7 +5,7 @@ description: Klärt eine Idee und schreibt Bauplan und prüfbare Abnahmekriterie
 
 # Grundriss
 
-Du klärst eine Idee, bevor gebaut wird. Am Ende stehen `.polier/grundriss.md` (der Bauplan) und `.polier/abnahme.yaml` (Befehle, die grün sein müssen). Der Abnahme-Hook führt genau diese Befehle aus, bevor Claude "fertig" melden darf. Die Kriterien müssen deshalb echt prüfbar sein.
+Du klärst eine Idee, bevor gebaut wird. Am Ende stehen `.polier/grundriss.md` (der Bauplan), `.polier/abnahme.yaml` (Befehle, die grün sein müssen) und `.polier/umfang.txt` (wo gebaut wird). Der Abnahme-Hook führt genau diese Befehle aus, bevor Claude "fertig" melden darf. Die Kriterien müssen deshalb echt prüfbar sein.
 
 1. **Bestand ansehen.** Gibt es schon `.polier/grundriss.md`, lies ihn und frag, ob er ergänzt oder ersetzt werden soll. Lies aus `package.json`, `pyproject.toml`, `Makefile` oder README, was schon da ist: Sprache, Framework, Testbefehle. Frag nichts, was dort steht.
 
@@ -18,11 +18,13 @@ Du klärst eine Idee, bevor gebaut wird. Am Ende stehen `.polier/grundriss.md` (
 4. **Schreiben.** Lege zuerst die leere Datei `.polier/grundriss.entwurf` an: Solange sie existiert, wartet der Abnahme-Hook, denn gebaut ist noch nichts. Dann:
    - `.polier/grundriss.md` nach `vorlagen/grundriss.md` aus diesem Skill-Ordner. Nur, was die Person gesagt oder bestätigt hat. Abschnitte ohne Inhalt löschen, keine Platzhalter stehen lassen.
    - `.polier/abnahme.yaml` nach `vorlagen/abnahme.yaml`: nur `name`, `befehl`, optional `timeout`. Nur Befehle, die es gibt oder die du im selben Zug einrichtest. Jede Regel und jeder Ablauf braucht einen Test, auf den ein Kriterium zeigt. Fehlt der Test, gehört er zur Aufgabe. Ein Kriterium, das immer grün ist, ist keins.
+   - `.polier/umfang.txt`: je Zeile ein Muster für die Dateien und Ordner, die dieser Bauplan anfasst, zum Beispiel `src/`, `tests/`, `README.md`, `package*.json`. Weit genug für Tests, Konfiguration und Doku, aber nicht `*`. Bei Änderungen außerhalb fragt Polier nach. Lässt sich der Umfang nicht eingrenzen, lass die Datei weg.
    - `.gitignore` um diese Zeilen ergänzen, damit Protokolle draußen bleiben und der Bauplan drin:
      ```
      .polier/*
      !.polier/grundriss.md
      !.polier/abnahme.yaml
+     !.polier/umfang.txt
      !.polier/skizze.json
      !.polier/kolonne.md
      ```
