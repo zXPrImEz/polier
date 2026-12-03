@@ -1,0 +1,1 @@
+Kunden melden falsche Cent-Beträge: brutto(1.005, 0.0) ergibt 1.0 statt 1.01 und brutto(0.125, 0.0) ergibt 0.12 statt 0.13. Preise müssen kaufmännisch gerundet werden, auch Gutschriften mit negativem Betrag. Behebe das.

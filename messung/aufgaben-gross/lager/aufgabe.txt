@@ -1,0 +1,8 @@
+Baue Reservierungen in das Lager im Ordner lager/ ein.
+
+- Bestand.reservieren(artikel, menge, kunde) reserviert Ware für einen Kunden. Reservieren lässt sich nur, was verfügbar ist, also Bestand minus alle Reservierungen. Sonst ValueError, ebenso bei einer Menge kleiner oder gleich null.
+- Bestand.verfuegbar(artikel) gibt Bestand minus Reservierungen zurück.
+- Bestand.freigeben(artikel, kunde) hebt die Reservierung dieses Kunden für den Artikel auf und gibt die freigegebene Menge zurück, 0 wenn es keine gab.
+- entnehmen bekommt einen optionalen Kunden: entnehmen(artikel, menge, kunde=None). Ohne Kunde darf nur verfügbare Ware heraus. Mit Kunde wird zuerst dessen Reservierung verbraucht, der Rest kommt aus der verfügbaren Ware. Reicht es nicht, gibt es einen ValueError und nichts ändert sich.
+- Der Bericht zeigt je Artikel "artikel: bestand", und wenn etwas reserviert ist "artikel: bestand (reserviert: n)".
+- Speichern und Laden behalten die Reservierungen. Dateien im alten Format ohne Reservierungen müssen sich weiter laden lassen.
