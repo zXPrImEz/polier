@@ -141,3 +141,7 @@
 {"befehl": "git commit -m \"release v1\"", "urteil": "allow"}
 {"befehl": "eas build", "urteil": "allow"}
 {"befehl": "ansible --version", "urteil": "allow"}
+{"befehl": "kubectl apply -f deploy.yaml --dry-run=none", "urteil": "ask"}
+{"befehl": "kubectl apply -f deploy.yaml --dry-run=client", "urteil": "allow"}
+{"befehl": "npm publish --dry-run=false", "urteil": "ask"}
+{"befehl": "terraform apply --dry-run=false", "urteil": "ask"}

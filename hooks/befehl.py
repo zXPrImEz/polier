@@ -151,6 +151,15 @@ def ohne_umleitungen(args):
     return rest
 
 
+def trockenlauf(args):
+    """True bei --dry-run. --dry-run=false oder --dry-run=none (kubectl) ist kein Probelauf."""
+    for a in args:
+        name, _, wert = a.lower().partition("=")
+        if name in ("--dry-run", "--dryrun") and wert not in ("false", "0", "no", "off", "none"):
+            return True
+    return False
+
+
 def basis(wort):
     """Programmname ohne Pfad und .exe, klein geschrieben."""
     name = wort.replace("\\", "/").rsplit("/", 1)[-1].lower()

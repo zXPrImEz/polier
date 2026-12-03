@@ -10,7 +10,7 @@ import json
 import os
 import re
 
-from befehl import basis, ohne_runner, ohne_umleitungen
+from befehl import basis, ohne_runner, ohne_umleitungen, trockenlauf
 from sprache import t as _t
 
 NAME = "Pakete"
@@ -212,7 +212,7 @@ def pruefe_teil(teil):
         return None
     p = basis(w[0])
     art, args, weltweit = _art(p, ohne_umleitungen(w[1:]))
-    if not art or any(a.startswith("--dry-run") for a in args):
+    if not art or trockenlauf(args):
         return None
     namen = list(dict.fromkeys(_name(a, art) for a in _angaben(args, art, p) if _aus_registry(a)))
     offen = next((n for n in namen if "$" in n or "`" in n), None)

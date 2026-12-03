@@ -353,3 +353,6 @@
 {"befehl": "pip install fake-pkg @ https://example.org/fake_pkg-1.0.tar.gz", "urteil": "allow"}
 {"befehl": "npm i -D @playwright/test@$(npm view @playwright/test version) 2>&1 | tail -2", "urteil": "allow"}
 {"befehl": "pnpm install --frozen-lockfile --prefer-offline *> $null", "tool": "PowerShell", "urteil": "allow"}
+{"befehl": "npm install fake-probe-paket-xyz --dry-run=false --no-save", "urteil": "ask"}
+{"befehl": "npm install fake-probe-paket-xyz --dry-run=true", "urteil": "allow"}
+{"befehl": "pip install fake-probe-paket-xyz --dry-run", "urteil": "allow"}

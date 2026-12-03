@@ -104,7 +104,7 @@ Polier looks for the project status in Markdown and text files in the project fo
 
 Figures from our own measurements, reproducible with the scripts in [`messung/`](messung/).
 
-**939 test cases** in `tests/faelle_*.jsonl`, 101 to 355 per gate, including attempts to get around the gates and commands that only look dangerous. They run on every commit on Ubuntu, macOS and Windows.
+**946 test cases** in `tests/faelle_*.jsonl`, 101 to 358 per gate, including attempts to get around the gates and commands that only look dangerous. They run on every commit on Ubuntu, macOS and Windows.
 
 **Shadow run over the past.** `python messung/rueckschau.py` (the replay over your own history) sends your own Claude Code command history through the command guard, locally and without network. On 75,093 real commands from 52 working days, the first version intervened 22 times a day, almost always wrongly. The current rule came out of that. Now it is 2.3 interventions a day, a good half of them intended questions before publishing. 481 further commands could no longer be judged because the folders or branches no longer exist.
 
