@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Polier-Schreibschutz: fragt nach, bevor Claude heikle Dateien mit Edit oder Write verändert.
 
-PreToolUse-Hook für Edit, Write, MultiEdit und NotebookEdit. Vier Regeln, alle fragen nur nach:
+PreToolUse-Hook für Edit, Write, MultiEdit und NotebookEdit. Fünf Regeln, alle fragen nur nach:
 - Geheimnisse: .env und Schlüsseldateien
 - Abnahme:     committete .polier/abnahme.yaml und umfang.txt, damit Kriterien und Umfang nicht still weicher werden
 - Migration:   bereits committete Migrationsdateien, denn die laufen woanders vielleicht schon
 - Umfang:      Dateien im Projekt, die nicht zu den Mustern in .polier/umfang.txt passen. Ohne die Datei ist die
                Regel aus. Sie hält Arbeit auf, die der Bauplan nicht vorsieht.
+- Prüfungen:   eine Änderung, die einen Test überspringen lässt (skip, xfail, only) oder eine Prüfung der CI
+               aufweicht (continue-on-error, || true). Der schnellste Weg zu Grün ist sonst, nicht zu prüfen.
+               Weniger Assertions und neue noqa-Kommentare fragt die Regel bewusst nicht ab: In der eigenen
+               Historie (11.448 Edits) waren das 40 Fälle und fast alle gewöhnliches Umbauen.
 
 Schreibt Claude dieselben Dateien per Shell (echo > .env), greift dieser Hook nicht.
 Nur Python-Standardbibliothek.
@@ -23,17 +27,37 @@ from tagebuch import ins_bautagebuch
 
 SCHLUESSEL = re.compile(r"\.(key|p12|pfx|jks|keystore)$")
 MIGRATION = re.compile(r"(^|/)(migrations?|migrate|db/migrate|alembic/versions)/[^/]+$", re.I)
+TESTDATEI = re.compile(
+    r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]*\.py$|[._-](test|spec)\.[a-z]+$|_test\.(py|go)$", re.I
+)
+UEBERSPRINGT = re.compile(
+    r"@pytest\.mark\.(skip|xfail)|@unittest\.skip|pytest\.skip\(|raise unittest\.SkipTest"
+    r"|\b(it|test|describe)\.(skip|only)\b|\bx(it|describe)\s*\(|@Disabled\b|@Ignore\b|\bt\.Skip\("
+)
+PRUEFKONFIG = re.compile(
+    r"(^|/)(\.github/workflows/[^/]+\.ya?ml|\.pre-commit-config\.ya?ml|lefthook\.ya?ml|\.husky/[^/]+)$", re.I
+)
+DARF_SCHEITERN = re.compile(r"continue-on-error:\s*true|\|\|\s*true\b|--no-verify\b")
+MAX_DATEI = 512 * 1024
 
 
 # Die deutschen Namen stehen im Bautagebuch, die englischen nur in der Rückfrage
-REGEL_EN = {"Geheimnisse": "secrets", "Abnahme": "acceptance", "Migration": "migration", "Umfang": "scope"}
+REGEL_EN = {
+    "Geheimnisse": "secrets",
+    "Abnahme": "acceptance",
+    "Migration": "migration",
+    "Umfang": "scope",
+    "Prüfungen": "checks",
+}
 
 
 def pruefe(pfad):
     """Gibt (regel, grund) zurück, wenn das Schreiben nach pfad eine Rückfrage braucht."""
     name = pfad.replace("\\", "/")
     kurz = name.rsplit("/", 1)[-1].lower()
-    abnahme, migration = name.endswith((".polier/abnahme.yaml", ".polier/umfang.txt")), MIGRATION.search(name)
+    # klein verglichen: Windows und macOS öffnen .polier/Abnahme.yaml als dieselbe Datei
+    abnahme = name.lower().endswith((".polier/abnahme.yaml", ".polier/umfang.txt"))
+    migration = MIGRATION.search(name)
     if not (abnahme or migration or kurz.startswith((".env", "id_", ".netrc", ".pypirc")) or SCHLUESSEL.search(kurz)):
         return None  # der Normalfall: sofort fertig, ohne die Schranken oder git zu laden
     from schranke_geheimnisse import heikle_datei
@@ -48,10 +72,13 @@ def pruefe(pfad):
         return None
     from befehl import versioniert_und_unveraendert
 
+    if abnahme:  # git vergleicht genau: die Datei unter ihrem echten, kleingeschriebenen Namen nachschlagen
+        kopf, datei = os.path.split(pfad)
+        pfad = os.path.join(os.path.dirname(kopf), ".polier", datei.lower())
     if not versioniert_und_unveraendert(pfad):
         return None
     if abnahme:
-        if name.endswith("umfang.txt"):
+        if name.lower().endswith("umfang.txt"):
             return "Abnahme", t("der committete Umfang würde geändert", "the committed scope would be changed")
         return "Abnahme", t(
             "die committeten Abnahmekriterien würden geändert", "the committed acceptance criteria would be changed"
@@ -69,7 +96,8 @@ def umfangsmuster(projekt):
             zeilen = [z.strip() for z in f]
     except OSError:
         return []
-    return [z[2:] if z.startswith("./") else z for z in zeilen if z and not z.startswith("#")]
+    # ./src und /README.md meinen wie in .gitignore den Pfad ab dem Projektordner
+    return [re.sub(r"^\.?/", "", z) for z in zeilen if z and not z.startswith("#")]
 
 
 def ausserhalb_umfang(pfad, projekt):
@@ -97,6 +125,43 @@ def ausserhalb_umfang(pfad, projekt):
     )
 
 
+def _alt_und_neu(pfad, eingabe):
+    """Alter und neuer Text der Änderung: bei Write die ganze Datei, sonst nur die ersetzten Stellen."""
+    if isinstance(eingabe.get("content"), str):
+        try:
+            with open(pfad, encoding="utf-8", errors="replace") as f:
+                alt = f.read(MAX_DATEI)
+        except OSError:
+            alt = ""  # die Datei ist neu
+        return alt, eingabe["content"]
+    paare = eingabe["edits"] if isinstance(eingabe.get("edits"), list) else [eingabe]
+    paare = [p for p in paare if isinstance(p, dict)]
+    return tuple("\n".join(str(p.get(feld) or "") for p in paare) for feld in ("old_string", "new_string"))
+
+
+def weniger_pruefung(pfad, eingabe):
+    """Gibt (regel, grund) zurück, wenn die Änderung einen Test überspringt oder eine Prüfung der CI aufweicht."""
+    name = pfad.replace("\\", "/")
+    muster = UEBERSPRINGT if TESTDATEI.search(name) else DARF_SCHEITERN if PRUEFKONFIG.search(name) else None
+    if muster is None:
+        return None  # der Normalfall: weder Test noch Prüfkonfiguration
+    alt, neu = _alt_und_neu(pfad, eingabe)
+    if len(muster.findall(neu)) <= len(muster.findall(alt)):
+        return None
+    if muster is UEBERSPRINGT:
+        return "Prüfungen", t(
+            "die Änderung lässt einen Test überspringen (skip, xfail oder only). Ist der Test falsch, gehört "
+            "er berichtigt; ist der Code falsch, der Code",
+            "the change makes a test skip (skip, xfail or only). If the test is wrong, fix the test; if the "
+            "code is wrong, fix the code",
+        )
+    return "Prüfungen", t(
+        "die Änderung lässt eine Prüfung fehlschlagen, ohne dass es auffällt (continue-on-error, || true oder "
+        "--no-verify)",
+        "the change lets a check fail without anyone noticing (continue-on-error, || true or --no-verify)",
+    )
+
+
 def main():
     try:
         daten = json.loads(sys.stdin.buffer.read().decode("utf-8"))
@@ -116,6 +181,7 @@ def main():
     cwd = daten.get("cwd") or os.getcwd()
     ziel = os.path.normpath(os.path.join(cwd, pfad))
     befund = pruefe(ziel) or ausserhalb_umfang(ziel, os.environ.get("CLAUDE_PROJECT_DIR") or cwd)
+    befund = befund or weniger_pruefung(ziel, eingabe)
     if not befund:
         sys.exit(0)
     modus = os.environ.get("POLIER_MODUS", "scharf").lower()

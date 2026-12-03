@@ -16,11 +16,20 @@ import schranke_geheimnisse
 import schranke_loeschen
 import schranke_migration
 import schranke_pakete
+import schranke_umgehung
 from befehl import Code, Teil, zerlege
+from sprache import sprache
 from sprache import t as _t
 from tagebuch import ins_bautagebuch
 
-SCHRANKEN = [schranke_loeschen, schranke_geheimnisse, schranke_migration, schranke_deploy, schranke_pakete]
+SCHRANKEN = [
+    schranke_loeschen,
+    schranke_geheimnisse,
+    schranke_migration,
+    schranke_deploy,
+    schranke_pakete,
+    schranke_umgehung,
+]
 WERKZEUGE = {"Bash", "PowerShell"}
 
 
@@ -40,23 +49,25 @@ def entscheide(daten):
     """Gibt den schwersten Befund zurück: {"urteil", "schranke", "grund", "ausweg"} oder None."""
     if daten.get("tool_name") not in WERKZEUGE:
         return None
-    befehl = (daten.get("tool_input") or {}).get("command")
+    eingabe = daten.get("tool_input")
+    befehl = eingabe.get("command") if isinstance(eingabe, dict) else None
     if not isinstance(befehl, str) or not befehl.strip():
         return None
     if daten["tool_name"] == "PowerShell":
         befehl = befehl.replace("`", "").replace("\\", "/")  # Backtick und Backslash sind dort keine Escapes
-    kontext = {"cwd": daten.get("cwd") or os.getcwd()}
+    cwd = daten.get("cwd")
+    kontext = {"cwd": cwd if isinstance(cwd, str) and cwd else os.getcwd()}
     alles = list(zerlege(befehl, kontext))
     teile = [t for t in alles if isinstance(t, Teil)]
     codes = [c for c in alles if isinstance(c, Code)]
     befunde = []
     for schranke in SCHRANKEN:
-        for urteil, grund in _pruefe(schranke, teile, codes, {"cwd": daten.get("cwd") or os.getcwd()}):
+        for urteil, grund in _pruefe(schranke, teile, codes, kontext):
             befunde.append(
                 {
                     "urteil": urteil,
                     "schranke": schranke.NAME,
-                    "anzeige": schranke.NAME if _t("de", "en") == "de" else schranke.NAME_EN,
+                    "anzeige": schranke.NAME if sprache() == "de" else schranke.NAME_EN,
                     "grund": grund,
                     "ausweg": schranke.AUSWEG,
                 }
@@ -93,7 +104,7 @@ def main():
             "befehl": daten["tool_input"]["command"],
             "grund": befund["grund"],
         },
-        daten.get("cwd") or os.getcwd(),
+        daten["cwd"] if isinstance(daten.get("cwd"), str) and daten["cwd"] else os.getcwd(),
         daten,
     )
     if modus == "schatten":

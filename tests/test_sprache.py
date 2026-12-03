@@ -72,6 +72,22 @@ class Englisch(Projekt):
                 eingabe = {"hook_event_name": ereignis, "agent_type": "general-purpose"}
                 self.pruefe(self.englisch("sitzungsstart.py", eingabe)["additionalContext"])
 
+    def test_umgehung_und_pruefungen_englisch(self):
+        befehl = {"tool_name": "Bash", "tool_input": {"command": "git commit --no-verify -m x"}}
+        grund = self.englisch("bauaufsicht.py", befehl)["permissionDecisionReason"]
+        self.assertTrue(grund.startswith("Polier gate Bypass"))
+        self.pruefe(grund)
+        eingabe = {
+            "file_path": "tests/test_a.py",
+            "old_string": "def test_a():",
+            "new_string": "@pytest.mark.skip\ndef test_a():",
+        }
+        grund = self.englisch("schreibschutz.py", {"tool_name": "Edit", "tool_input": eingabe})[
+            "permissionDecisionReason"
+        ]
+        self.assertIn("checks", grund)
+        self.pruefe(grund)
+
     def test_tagebuch_behaelt_die_kennung_der_schranke(self):
         self.englisch("bauaufsicht.py", {"tool_name": "Bash", "tool_input": {"command": "terraform apply"}})
         eintrag = (self.projekt / ".polier" / "bautagebuch.jsonl").read_text(encoding="utf-8")
