@@ -54,6 +54,7 @@ Claude behebt den Fehler, bevor du etwas davon siehst.
 | Abnehmen | **Abnahme** | automatisch | Führt beim Beenden die Befehle aus `.polier/abnahme.yaml` aus. Rot heißt weiterarbeiten, nach drei Versuchen entscheidest du. |
 | Abnehmen | **Gutachter** | automatisch | Ein zweiter Blick ohne Gesprächsverlauf: prüft große Änderungen nur anhand von Diff und Bauplan. Sucht zuerst nach Erfundenem: Funktionen, Dateien und Pakete, die es nicht gibt. |
 | Abnehmen | **Belege** | automatisch | Vergleicht Claudes Schlussnachricht mit dem, was in der Sitzung geschah. „Tests grün“, „committet“, „gepusht“ oder eine als angelegt genannte Datei ohne Beleg werden dir gemeldet und protokolliert. |
+| Jederzeit | **Stand** | automatisch | Sammelt beim Sitzungsstart und nach jeder Komprimierung aus vorhandenen Notizen, wo das Projekt steht: Abschnitte wie „Stand“ und „Nächste Schritte“ und offene Kästchen aus den drei passendsten Dateien, höchstens rund 400 Tokens. Claude muss dafür keine ganzen Notizdateien lesen. |
 | Jederzeit | **Bericht** | `/polier:bericht` | Wertet das Bautagebuch aus: Eingriffe, Abnahmen, Aussagen ohne Beleg und Auffälliges wie derselbe gesperrte Befehl mehrmals. |
 
 Alles, was Polier entscheidet, steht im Bautagebuch `.polier/bautagebuch.jsonl`.
@@ -83,7 +84,11 @@ In `.claude/settings.json`, unter `env`:
 | `POLIER_GUTACHTER_AB` | Ab wie vielen geänderten Zeilen der Gutachter prüft (Standard 150, `0` schaltet ihn ab) |
 | `POLIER_AGENTEN_MAX` | Nach wie vielen Subagenten je Sitzung Polier nachfragt (Standard 10, `0` schaltet das Budget ab). Die Kolonne ist ausgenommen. |
 
+| `POLIER_STAND` | `aus` schaltet den Stand aus Notizen beim Sitzungsstart ab |
+
 Den Umfang steuert `.polier/umfang.txt`: je Zeile ein Muster wie `src/`, `tests/` oder `package*.json`. Ohne die Datei gibt es keine Umfangsprüfung.
+
+Den Stand sucht Polier in Markdown- und Textdateien im Projektordner und in `docs/`, `notes/`, `notizen/` und `.polier/`. Weitere Quellen nennst du in `.polier/notizen.txt`, je Zeile eine Datei oder ein Ordner, auch außerhalb des Projekts, etwa eine Projektnotiz in Obsidian. `python hooks/stand.py <Projektordner>` zeigt, was Claude bekäme.
 
 ## Belege
 
@@ -95,9 +100,13 @@ Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](m
 
 **Belegprüfung im Rückblick.** `python messung/rueckschau.py --belege` prüft jede Schlussnachricht der Historie. Die erste Fassung meldete 126 von 2.771 Nachrichten, und keine davon war eine erfundene Erfolgsmeldung: Meist liefen die Tests, danach wurde nur noch eine Notiz geschrieben. Deshalb meldet die Prüfung heute nur, wenn ein Beleg ganz fehlt (in derselben Historie 0 Mal), und schreibt die 41 unsicheren Fälle nur ins Bautagebuch. Sperren ist eine Option, kein Standard.
 
-**Wohin der Kontext geht.** `python messung/rueckschau.py --kontext` zählt, was Werkzeuge in den Kontext schreiben. In 887 Sitzungsdateien kamen 64 % des Ergebnistexts aus der Shell und 24 % aus dem Lesen von Dateien. Jeder fünfte Lesevorgang wiederholte einen früheren, ohne dass sich die Datei geändert haben konnte, das sind aber nur 3,4 % des Texts. Polier misst das deshalb nur und sperrt es nicht. Subagenten startet jede achtzehnte Sitzung, im Median sechs; die Grenze von zehn hätte in 15 Sitzungen nachgefragt.
+**Wohin der Kontext geht.** `python messung/rueckschau.py --kontext` zählt, was Werkzeuge in den Kontext schreiben. In 899 Sitzungsdateien (143 Hauptsitzungen, der Rest Subagenten) kamen 64 % des Ergebnistexts aus der Shell und 24 % aus dem Lesen von Dateien. Jeder fünfte Lesevorgang wiederholte einen früheren, ohne dass sich die Datei geändert haben konnte, das sind aber nur 3,4 % des Texts. Polier misst das deshalb nur und sperrt es nicht. Subagenten starten 51 der 143 Hauptsitzungen, im Median sechs; die Grenze von zehn hätte in 15 Sitzungen nachgefragt.
 
-**Mit und ohne Polier.** Fünf kleine Python-Aufgaben, gleiches Modell (Haiku), gleicher Auftrag:
+**Erkundung vor der ersten Änderung.** `python messung/rueckschau.py --erkundung` zeigt, was eine Sitzung liest, bevor sie etwas ändert. In derselben Historie waren das im Median 29 Aufrufe und rund 87.000 Zeichen, zusammen mit dem Wiedereinlesen nach Komprimierungen ein Viertel des gesamten Ergebnistexts der Hauptsitzungen. Knapp ein Drittel davon sind Notizen, Doku, Git-Verlauf und Verzeichnisse, der Rest ist Code für die Aufgabe. Nur dieses Drittel kann ein mitgegebener Stand ersetzen. In drei Vergleichsläufen mit einer 130-Zeilen-Notiz beantwortete Claude „Was ist als Nächstes dran?“ mit Stand in 2 statt 4 Zügen und mit 88.000 statt 165.000 Eingabe-Tokens; die Kosten je Lauf blieben gleich, weil der größte Teil davon gecachter Kontext ist.
+
+**Polier im Betrieb.** `python messung/betrieb.py` wertet die Bautagebücher aller Projekte aus der Historie aus und liest in den Sitzungsprotokollen nach, wie jede Rückfrage ausging: abgelehnt (sie hat etwas Ungewolltes verhindert) oder erlaubt (Bestätigung). Dazu Eingriffe je Arbeitstag und wie viele Sitzungen mit roter Abnahme am Ende grün waren. Diese Zahlen entstehen erst im echten Gebrauch.
+
+**Mit und ohne Polier.** `python messung/messe.py` lässt dieselben Aufgaben mit und ohne Plugin laufen. Mit `--satz gross` kommen drei größere dazu (mehrere Dateien, Regeln mit Randfällen, eine Aufgabe, deren naheliegende Korrektur außerhalb des Umfangs liegt); gezählt werden dann auch Dateien, die außerhalb des Umfangs geändert wurden. Für den großen Satz gibt es noch keine Ergebnisse. Bisher gemessen: fünf kleine Python-Aufgaben, gleiches Modell (Haiku), gleicher Auftrag:
 
 | Messung | Variante | Sofort grün | Korrekturrunden durch den Menschen | Kosten je Lauf (USD) |
 | --- | --- | ---: | ---: | ---: |
@@ -118,6 +127,7 @@ Polier ist eine Leitplanke, kein Tresor.
 - Befehle, die du selbst mit `!` in der Sitzung tippst, prüft es nicht.
 - Schreibschutz und Umfang gelten für die Werkzeuge Edit und Write, nicht für Umleitungen in der Shell.
 - Die Umfangsprüfung ist neu und lief noch nicht über echte Sitzungen. Sie fragt nur, sie sperrt nicht.
+- Der Stand ist ein Auszug nach festen Regeln, keine Zusammenfassung. Er erkennt Überschriften wie „Stand“, „Nächste Schritte“ oder „Offene …“ und offene Kästchen. Notizen in anderer Form findet er nicht, und eine veraltete Notiz bleibt veraltet; Polier nennt nur ihr Alter und ob danach weitergearbeitet wurde.
 - Die Abnahme ist so gut wie ihre Kriterien. `/polier:statik` findet Kriterien, die immer grün sind.
 - Die Belegprüfung sieht nur Befehle der Hauptsitzung. Was ein Subagent oder ein Hintergrundlauf geprüft hat, kann sie nicht belegen und bleibt dann still. Ob eine Aussage inhaltlich stimmt, prüft sie nicht.
 
@@ -142,7 +152,7 @@ Jeder Fehlalarm und jede gefundene Lücke wird ein neuer Fall in `tests/faelle_<
 
 ## Stand
 
-Version 1.4. Bauaufsicht, Schreibschutz, Umfang, Agentenbudget, Komprimierung, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
+Version 1.5. Bauaufsicht, Schreibschutz, Umfang, Agentenbudget, Komprimierung, Stand, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
 
 ## In English
 

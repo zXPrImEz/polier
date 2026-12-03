@@ -10,9 +10,10 @@ wie sie heute auf der Platte liegen.
 
 Mit --belege prüft es stattdessen jede Schlussnachricht: Welche Aussage ("Tests grün", "committet") hatte in der
 Sitzung keinen Beleg? Mit --kontext zeigt es, wohin der Kontext geht: Ergebnistext je Werkzeug, große
-Ausgaben, wiederholtes Lesen und Subagenten je Sitzung.
+Ausgaben, wiederholtes Lesen und Subagenten je Sitzung. Mit --erkundung zeigt es, was eine Sitzung liest, bevor
+sie zum ersten Mal etwas ändert.
 
-Aufruf: python messung/rueckschau.py [--ordner ~/.claude/projects] [--alle] [--belege | --kontext]
+Aufruf: python messung/rueckschau.py [--ordner ~/.claude/projects] [--alle] [--belege | --kontext | --erkundung]
 """
 
 import argparse
@@ -133,8 +134,9 @@ def kontext_rueckschau(ordner):
     """
     zeichen, aufrufe, grosse = Counter(), Counter(), Counter()
     lesen = gleich = nach_shell = zeichen_gleich = shell_gross = 0
-    starts_je_sitzung = []
-    for datei in sorted(Path(ordner).expanduser().rglob("*.jsonl")):
+    starts_je_sitzung, dateien, wurzel = [], 0, Path(ordner).expanduser()
+    for datei in sorted(wurzel.rglob("*.jsonl")):
+        dateien += 1
         offen, gelesen, starts, shell_nr = {}, {}, 0, 0
         try:
             strom = datei.open("rb")
@@ -184,11 +186,15 @@ def kontext_rueckschau(ordner):
                             shell_gross += n
                             letzter = str(eingabe.get("command", "")).replace("&&", ";").split(";")[-1].split()
                             grosse[" ".join(letzter[:2])[:30]] += 1
-        starts_je_sitzung.append(starts)
+        if len(datei.relative_to(wurzel).parts) == 2:  # Subagenten liegen tiefer und starten selbst keine
+            starts_je_sitzung.append(starts)
 
     gesamt = sum(zeichen.values())
     shell = sum(zeichen[w] for w in belege.SHELLWERKZEUGE)
-    print(f"{len(starts_je_sitzung)} Sitzungsdateien, {gesamt / 1e6:.0f} Mio. Zeichen Werkzeugergebnisse im Kontext")
+    print(
+        f"{dateien} Sitzungsdateien, davon {len(starts_je_sitzung)} Hauptsitzungen, der Rest Subagenten. "
+        f"{gesamt / 1e6:.0f} Mio. Zeichen Werkzeugergebnisse im Kontext"
+    )
     for name, n in zeichen.most_common(6):
         je = n // max(aufrufe[name], 1)
         print(f"  {name[:28]:28} {_anteil(n, gesamt):>7}  {aufrufe[name]} Aufrufe, {je} Zeichen je Aufruf")
@@ -203,7 +209,7 @@ def kontext_rueckschau(ordner):
     mit = sorted(s for s in starts_je_sitzung if s)
     grenze = agentenbudget.GRENZE
     print()
-    print(f"Subagenten: {len(mit)} von {len(starts_je_sitzung)} Sitzungen starten welche")
+    print(f"Subagenten: {len(mit)} von {len(starts_je_sitzung)} Hauptsitzungen starten welche")
     if mit:
         print(f"  je Sitzung: Median {mit[len(mit) // 2]}, 90 % bis {mit[int(len(mit) * 0.9)]}, höchstens {mit[-1]}")
         fragen, betroffen = sum((s - 1) // grenze for s in mit), sum(s > grenze for s in mit)

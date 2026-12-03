@@ -11,6 +11,8 @@ python -m unittest discover -s tests   # Tests, inkl. aller Fallsammlungen (rund
 claude --plugin-dir .                  # Plugin in einer echten Sitzung ausprobieren
 claude plugin validate .               # Manifest, Hooks und Skills prüfen
 python messung/rueckschau.py           # Schranken über die eigene Befehlshistorie laufen lassen
+python messung/betrieb.py              # Bautagebücher aller Projekte auswerten, Ausgang der Rückfragen nachlesen
+python hooks/stand.py .                # zeigen, welchen Stand Claude beim Sitzungsstart bekäme
 ```
 
 Lint, Format und Tests müssen grün sein, bevor etwas nach `main` geht.
@@ -25,14 +27,15 @@ Lint, Format und Tests müssen grün sein, bevor etwas nach `main` geht.
 - `hooks/schreibschutz.py`: fragt nach bei Edit/Write auf `.env`, Schlüsseldateien, committete Abnahme und committete Migrationen, und bei Dateien, die zu keinem Muster in `.polier/umfang.txt` passen (`ausserhalb_umfang`).
 - `hooks/agentenbudget.py`: zählt die Subagenten-Starts der Hauptsitzung im Protokoll und fragt beim elften, einundzwanzigsten und so weiter. `POLIER_AGENTEN_MAX`, die Kolonne ist ausgenommen.
 - `hooks/komprimierung.py`: PreCompact, schreibt als Klartext auf stdout, was die Zusammenfassung behalten soll. Nur mit Bauplan.
-- `hooks/sitzungsstart.py`: kurzer Hinweis auf Bauplan, Abnahme und Umfang, nur wenn `.polier/grundriss.md` existiert.
+- `hooks/sitzungsstart.py`: kurzer Hinweis auf Bauplan, Abnahme und Umfang, nur wenn `.polier/grundriss.md` existiert. Dazu der Stand aus `stand.py`, auch ohne Bauplan (`POLIER_STAND=aus` schaltet ihn ab).
+- `hooks/stand.py`: Auszug aus vorhandenen Notizen nach festen Regeln (`auszug`, `kandidaten`, `stand`), höchstens `GRENZE` Zeichen. Quellen: Projektordner, `docs/`, `notes/`, `notizen/`, `.polier/` und die Pfade in `.polier/notizen.txt`.
 - `hooks/abnahme_stop.py`: führt `.polier/abnahme.yaml` aus, blockiert bei Rot (höchstens 3 Mal pro Sitzung), merkt sich den letzten grünen Stand, pausiert bei `.polier/grundriss.entwurf` und `.polier/kolonne.laeuft`, verlangt bei großen Änderungen einmal den Gutachter und ruft danach die Belegprüfung auf.
 - `hooks/belege.py`: vergleicht die Schlussnachricht mit dem Sitzungsprotokoll. `FEHLT` (kein Beleg) wird gemeldet, `VERALTET` (Beleg vor der letzten Code-Änderung) nur protokolliert. `POLIER_BELEGE` = melden | sperren | aus.
 - `hooks/gutachten.py`: schreibt `.polier/aenderung.diff` für den Gutachter, mit neuen Importen ohne Deklaration.
-- `hooks/tagebuch.py`: eine Zeile ins Bautagebuch. Bewusst winzig, damit jeder Hook es billig laden kann.
+- `hooks/tagebuch.py`: eine Zeile ins Bautagebuch, mit Sitzung und Aufruf aus der Hook-Eingabe. Bewusst winzig, damit jeder Hook es billig laden kann.
 - `skills/`: `grundriss` (Entwurf zuerst), `skizze` (`skizze.py` baut HTML aus `.polier/skizze.json`), `statik` (`statik.py` prüft das Mechanische), `kolonne`, `bericht` (`bericht.py` wertet das Bautagebuch aus). Nur `grundriss` darf das Modell von selbst aufrufen.
 - `agents/gutachter.md`: kalter Prüf-Subagent auf Sonnet, ohne Shell und ohne CLAUDE.md, liest `.polier/aenderung.diff` und den Grundriss.
-- `messung/`: `messe.py` (mit/ohne Plugin, kostet Tokens), `rueckschau.py` (Schranken über die lokale Befehlshistorie, mit `--belege` die Belegprüfung über alle Schlussnachrichten, mit `--kontext` Ergebnistext je Werkzeug, wiederholtes Lesen und Subagenten je Sitzung, kostenlos). Nicht Teil der Tests.
+- `messung/`: `messe.py` (mit/ohne Plugin, kostet Tokens; `--satz gross` nimmt `aufgaben-gross/`, Aufgaben dürfen `grundriss.md` und `umfang.txt` mitbringen), `rueckschau.py` (Schranken über die lokale Befehlshistorie, mit `--belege` die Belegprüfung über alle Schlussnachrichten, mit `--kontext` Ergebnistext je Werkzeug, wiederholtes Lesen und Subagenten je Sitzung, mit `--erkundung` das Lesen vor der ersten Änderung, kostenlos), `betrieb.py` (alle Bautagebücher der Historie, Ausgang jeder Rückfrage aus den Protokollen, kostenlos). Die Skripte laufen nicht in den Tests, ihre Funktionen schon (`test_betrieb.py`, `test_messaufgaben.py`).
 - `.claude-plugin/`: `plugin.json` und `marketplace.json`. Version dort und in `pyproject.toml` gleich halten.
 
 ## Regeln
