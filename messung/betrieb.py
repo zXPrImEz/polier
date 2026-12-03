@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Polier im echten Betrieb: wertet die Bautagebücher aller Projekte aus und liest nach, wie Rückfragen ausgingen.
+
+Die Projekte findet das Skript über die Arbeitsordner in der Claude-Code-Historie. Zu jeder Rückfrage sucht es im
+Sitzungsprotokoll das Ergebnis des Aufrufs. Abgelehnt heißt: Der Eingriff hat etwas verhindert, das du nicht
+wolltest. Erlaubt heißt: Er war eine gewollte Bestätigung oder unnötig. Lokal, ohne Netz, kostet keine Tokens.
+
+Aufruf: python messung/betrieb.py [--ordner ~/.claude/projects] [--tage 14] [Projektordner ...]
+"""
+
+import argparse
+import json
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "skills" / "bericht"))
+
+from bericht import bericht, lade  # noqa: E402
+
+TAGEBUCH = Path(".polier") / "bautagebuch.jsonl"
+
+
+def tagebuch_zu(ordner):
+    """Das Bautagebuch, das für diesen Arbeitsordner gilt: im Ordner selbst oder in einem darüber."""
+    for kandidat in (ordner, *ordner.parents):
+        if (kandidat / TAGEBUCH).is_file():
+            return kandidat / TAGEBUCH
+    return None
+
+
+def sitzungen(historie):
+    """(Arbeitsordner, Tag) je Sitzungsdatei der Historie. Der Arbeitsordner steht in einer der ersten Zeilen."""
+    for datei in Path(historie).expanduser().glob("*/*.jsonl"):
+        try:
+            with datei.open(encoding="utf-8", errors="replace") as f:
+                for _, zeile in zip(range(40), f):
+                    if '"cwd"' not in zeile:
+                        continue
+                    try:
+                        eintrag = json.loads(zeile)
+                    except ValueError:
+                        continue
+                    if eintrag.get("cwd"):
+                        yield Path(eintrag["cwd"]), str(eintrag.get("timestamp", ""))[:10]
+                        break
+        except OSError:
+            continue
+
+
+def ausgaenge(historie, gesucht):
+    """Aufruf -> wie er ausging, für die Sitzungen in gesucht. Subagenten liegen in einem Unterordner der Sitzung."""
+    gefunden = {}
+    wurzel = Path(historie).expanduser()
+    for sitzung in gesucht:
+        for datei in (*wurzel.glob(f"*/{sitzung}.jsonl"), *wurzel.glob(f"*/{sitzung}/**/*.jsonl")):
+            try:
+                zeilen = datei.read_bytes().splitlines()
+            except OSError:
+                continue
+            for zeile in zeilen:
+                if b'"tool_result"' not in zeile:
+                    continue
+                try:
+                    eintrag = json.loads(zeile)
+                    teile = eintrag["message"]["content"]
+                except (ValueError, KeyError, TypeError):
+                    continue
+                art = eintrag.get("toolDenialKind")
+                if not art and eintrag.get("toolUseResult") == "User rejected tool use":
+                    art = "user-rejected"  # ältere Protokolle kennen toolDenialKind noch nicht
+                for teil in teile if isinstance(teile, list) else []:
+                    if isinstance(teil, dict) and teil.get("type") == "tool_result":
+                        gefunden[teil.get("tool_use_id")] = art or "erlaubt"
+    return gefunden
+
+
+def ausgang(eintrag, gefunden):
+    art = gefunden.get(eintrag.get("aufruf"))
+    if not art:
+        return "offen"  # Eintrag ohne Aufruf (vor Version 1.5) oder Protokoll nicht mehr da
+    if art == "erlaubt":
+        return "erlaubt"
+    return "abgelehnt" if art == "user-rejected" else "automatisch abgelehnt"
+
+
+def auswertung(historie, projekte=(), tage=0):
+    je_tagebuch, arbeitstage = {}, defaultdict(set)
+    for ordner in projekte:
+        if (Path(ordner) / TAGEBUCH).is_file():
+            je_tagebuch[(Path(ordner) / TAGEBUCH).resolve()] = None
+    for ordner, tag in sitzungen(historie):
+        pfad = tagebuch_zu(ordner)
+        if pfad:
+            je_tagebuch[pfad.resolve()] = None
+            arbeitstage[pfad.resolve()].add(tag)
+    for pfad in je_tagebuch:
+        je_tagebuch[pfad] = lade(pfad, tage) or []
+    alle = sorted((e for liste in je_tagebuch.values() for e in liste), key=lambda e: str(e.get("zeit", "")))
+    if not alle:
+        return "Kein Bautagebuch gefunden: Polier hat in keinem Projekt der Historie etwas protokolliert."
+
+    beginn = str(alle[0].get("zeit", ""))[:10]
+    tage_mit_arbeit = {t for pfad, menge in arbeitstage.items() if je_tagebuch[pfad] for t in menge if t >= beginn}
+    tage_mit_arbeit |= {str(e.get("zeit", ""))[:10] for e in alle}
+    eingriffe = [e for e in alle if "schranke" in e]
+    zeilen = [
+        f"Polier im Betrieb: {sum(bool(v) for v in je_tagebuch.values())} Projekte, {len(tage_mit_arbeit)} Arbeitstage "
+        f"seit dem ersten Eintrag, {len(eingriffe) / len(tage_mit_arbeit):.1f} Eingriffe je Arbeitstag",
+        "",
+        bericht(alle),
+        "",
+    ]
+
+    gefragt = {"scharf": ("ask",), "fragen": ("ask", "deny")}  # im Schattenlauf fragt niemand
+    fragen = [e for e in eingriffe if e.get("urteil") in gefragt.get(e.get("modus", "scharf"), ())]
+    gefunden = ausgaenge(historie, {e["sitzung"] for e in fragen if e.get("sitzung")})
+    je_schranke = defaultdict(Counter)
+    for e in fragen:
+        je_schranke[str(e["schranke"])][ausgang(e, gefunden)] += 1
+    zeilen.append("Rückfragen und ihr Ausgang (abgelehnt: hat etwas Ungewolltes verhindert; erlaubt: Bestätigung):")
+    for schranke, zaehler in sorted(je_schranke.items(), key=lambda paar: -sum(paar[1].values())):
+        teile = ", ".join(f"{n} {art}" for art, n in zaehler.most_common())
+        zeilen.append(f"  {schranke[:28]:28} {sum(zaehler.values()):>4}: {teile}")
+    if not fragen:
+        zeilen.append("  keine")
+
+    je_sitzung = defaultdict(list)
+    for e in alle:
+        if "abnahme" in e and e.get("sitzung"):
+            je_sitzung[e["sitzung"]].append(e["abnahme"])
+    mit_rot = [verlauf for verlauf in je_sitzung.values() if "rot" in verlauf]
+    geheilt = sum(verlauf[-1] == "gruen" for verlauf in mit_rot)
+    zeilen.append(
+        f"Abnahme: {len(mit_rot)} von {len(je_sitzung)} Sitzungen wollten mit roten Kriterien aufhören, "
+        f"{geheilt} davon endeten grün"
+    )
+    zeilen.append("Je Projekt:")
+    for pfad, liste in sorted(je_tagebuch.items(), key=lambda paar: -len(paar[1])):
+        if liste:
+            zeilen.append(f"  {pfad.parent.parent.name[:28]:28} {len(liste):>4} Einträge")
+    return "\n".join(zeilen)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("projekte", nargs="*", help="zusätzliche Projektordner, die nicht in der Historie stehen")
+    parser.add_argument("--ordner", default="~/.claude/projects")
+    parser.add_argument("--tage", type=int, default=0, help="nur die letzten n Tage, 0 = alles")
+    args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(auswertung(args.ordner, args.projekte, args.tage))
+
+
+if __name__ == "__main__":
+    main()

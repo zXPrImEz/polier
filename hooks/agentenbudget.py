@@ -80,6 +80,7 @@ def main():
             "grund": grund,
         },
         projekt,
+        daten,
     )
     if modus == "schatten":
         sys.exit(0)

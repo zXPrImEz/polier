@@ -101,6 +101,7 @@ def main():
             "grund": grund,
         },
         cwd,
+        daten,
     )
     if modus == "schatten":
         sys.exit(0)
