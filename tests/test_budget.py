@@ -70,6 +70,16 @@ class Agentenbudget(Projekt):
         eintrag = json.loads((self.projekt / ".polier" / "bautagebuch.jsonl").read_text(encoding="utf-8"))
         self.assertEqual((eintrag["schranke"], eintrag["modus"]), ("Agentenbudget", "schatten"))
 
+    def test_mehrere_starts_in_einer_nachricht_ueberspringen_die_grenze_nicht(self):
+        # neun frühere Starts, dann drei auf einmal: Der zweite der drei ist Nummer 11 und muss fragen
+        pfad = protokoll(self.projekt, 12)
+        urteile = []
+        for dieser in ("t9", "t10", "t11"):
+            eingabe = {"tool_name": "Agent", "tool_use_id": dieser, "tool_input": {"prompt": "x"}}
+            ausgabe = hook("agentenbudget.py", {**eingabe, "transcript_path": pfad}, self.projekt)
+            urteile.append(ausgabe["permissionDecision"] if ausgabe else "allow")
+        self.assertEqual(urteile, ["allow", "ask", "allow"])
+
     def test_ohne_protokoll_bleibt_der_hook_still(self):
         eingabe = {"tool_name": "Agent", "tool_input": {}, "transcript_path": str(self.projekt / "fehlt.jsonl")}
         self.assertIsNone(hook("agentenbudget.py", eingabe, self.projekt))
@@ -110,6 +120,33 @@ class Modellwahl(Projekt):
     def test_ohne_einstellung_oder_mit_unsinn_aendert_sich_nichts(self):
         self.assertIsNone(self.eingabe_nach_hook(wunsch=""))
         self.assertIsNone(self.eingabe_nach_hook(wunsch="gpt"))
+
+    def test_rollen_agenten_laufen_nie_teurer_als_die_sitzung(self):
+        def rolle(name, sitzung, **mehr):
+            neu = self.eingabe_nach_hook(sitzung=sitzung, wunsch="", subagent_type=f"polier:{name}", **mehr)
+            return neu and neu["model"]
+
+        self.assertEqual(rolle("handwerker", "claude-sonnet-5-5"), "sonnet")
+        self.assertEqual(rolle("handwerker", "claude-haiku-5-5"), "haiku")
+        self.assertEqual(rolle("rechercheur", "claude-haiku-5-5"), "haiku")
+        for name, sitzung in (("handwerker", "opus"), ("handwerker", "fable"), ("rechercheur", "sonnet")):
+            self.assertIsNone(rolle(name, f"claude-{sitzung}-5-5"), (name, sitzung))
+        self.assertIsNone(rolle("schreiber", "claude-haiku-5-5"))
+        self.assertIsNone(rolle("handwerker", "unbekannt"))
+        self.assertIsNone(rolle("handwerker", "claude-sonnet-5-5", model="opus"))  # ausdrücklich gewählt
+
+    def test_rollen_im_hook_und_in_den_agenten_dateien_stimmen_ueberein(self):
+        sys.path.insert(0, str(HOOKS))
+        from agentenbudget import ROLLEN, STUFEN
+
+        agenten = HOOKS.parent / "agents"
+        for name, modell in ROLLEN.items():
+            kopf = (agenten / f"{name}.md").read_text(encoding="utf-8").split("---")[1]
+            self.assertIn(f"\nmodel: {modell}\n", kopf, name)
+            self.assertIn(f"\nname: {name}\n", kopf)
+            self.assertIn(modell, STUFEN)
+        dateien = {p.stem for p in agenten.glob("*.md")}
+        self.assertEqual(dateien, {*ROLLEN, "gutachter"})
 
 
 class Komprimierung(Projekt):

@@ -34,7 +34,7 @@ Schreib den Plan nach `.polier/kolonne.md`, zeig ihn und frag, ob gestartet werd
 
 Lege die leere Datei `.polier/kolonne.laeuft` an: Solange sie existiert (höchstens zwei Stunden), wartet der Abnahme-Hook.
 
-Starte alle Lose **in einer einzigen Nachricht**, je Los ein Aufruf des Agent-Werkzeugs mit `isolation: "worktree"` und `subagent_type: "general-purpose"`. Für klar umrissene Lose `model: "sonnet"`, knifflige bekommen ausdrücklich das Modell der Sitzung. Jeder Subagent bekommt nur diesen Auftrag, nicht das Gespräch:
+Starte alle Lose **in einer einzigen Nachricht**, je Los ein Aufruf des Agent-Werkzeugs mit `isolation: "worktree"` und `subagent_type: "polier:handwerker"`. Für klar umrissene Lose `model: "sonnet"`. Jeder Subagent bekommt nur diesen Auftrag, nicht das Gespräch:
 
 > Du baust Los {n} einer Polier-Kolonne in einem eigenen Git-Worktree.
 > Auftrag: {Was}.

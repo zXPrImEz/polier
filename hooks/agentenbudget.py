@@ -11,7 +11,7 @@ Eine laufende Kolonne zählt nicht: Dort sind parallele Subagenten der Auftrag.
 
 Derselbe Hook hängt in großen Projekten den Lageplan zum Auftrag an den Auftrag des Subagenten (mit_lageplan):
 Zwei Hooks am selben Aufruf laufen parallel, und nur einer darf die Eingabe ändern. Aus demselben Grund setzt er
-hier auch das Modell aus POLIER_SUBAGENTEN_MODELL (wunschmodell).
+hier auch das Modell aus POLIER_SUBAGENTEN_MODELL und deckelt die Rollen-Agenten (wunschmodell).
 Nur Python-Standardbibliothek.
 """
 
@@ -26,6 +26,8 @@ GRENZE = 10
 WERKZEUGE = ("Agent", "Task")
 STUFEN = ("haiku", "sonnet", "opus", "fable")  # billig nach teuer
 ERBEN = ("general-purpose", "Explore", "Plan")  # Typen, die ohne Angabe das Modell der Sitzung erben
+# Die Rollen-Agenten von Polier und ihr Modell. Muss zu model in agents/<name>.md passen, ein Test prüft es.
+ROLLEN = {"handwerker": "opus", "rechercheur": "sonnet", "schreiber": "haiku"}
 
 
 def grenze():
@@ -36,7 +38,11 @@ def grenze():
 
 
 def bisherige_starts(protokoll, dieser=None):
-    """Zählt die Subagenten-Starts der Sitzung, ohne den Aufruf, der gerade geprüft wird."""
+    """Zählt die Subagenten-Starts der Sitzung vor dem Aufruf, der gerade geprüft wird.
+
+    Starten mehrere in einer Nachricht, steht der ganze Stapel schon im Protokoll. Würden die späteren
+    mitzählen, bekäme keiner die Nummer an der Grenze, und die Rückfrage fiele aus.
+    """
     starts = 0
     try:
         with open(protokoll, "rb") as f:
@@ -52,7 +58,9 @@ def bisherige_starts(protokoll, dieser=None):
                     continue
                 for teil in inhalt if isinstance(inhalt, list) else []:
                     if isinstance(teil, dict) and teil.get("type") == "tool_use" and teil.get("name") in WERKZEUGE:
-                        starts += teil.get("id") != dieser
+                        if dieser is not None and teil.get("id") == dieser:
+                            return starts
+                        starts += 1
     except (OSError, TypeError):
         return 0  # ohne lesbares Protokoll lieber still bleiben als falsch zählen
     return starts
@@ -131,13 +139,21 @@ def wunschmodell(daten):
 
     In der eigenen Historie liefen 73 % der Subagenten-Tokens auf Opus, weil ein Subagent ohne Angabe das Modell
     der Sitzung erbt. Mit der Einstellung wird das teure Modell zur bewussten Wahl: Wer es für einen Auftrag braucht,
-    setzt model im Aufruf. Typen mit eigenem Modell (Plugin-Agenten, der Gutachter) bleiben, wie sie sind.
+    setzt model im Aufruf. Typen mit eigenem Modell (fremde Plugin-Agenten, der Gutachter) bleiben, wie sie sind.
+
+    Die Rollen-Agenten von Polier haben ein festes Modell. Läuft die Sitzung auf einem billigeren, bekommen sie
+    das Modell der Sitzung: Wer auf Sonnet arbeitet, soll nicht über einen Subagenten bei Opus landen.
     """
-    wunsch = os.environ.get("POLIER_SUBAGENTEN_MODELL", "").lower()
     eingabe = daten.get("tool_input")
-    if wunsch not in STUFEN or not isinstance(eingabe, dict) or eingabe.get("model"):
+    if not isinstance(eingabe, dict) or eingabe.get("model"):
         return None
-    if str(eingabe.get("subagent_type") or "general-purpose") not in ERBEN:
+    typ = str(eingabe.get("subagent_type") or "general-purpose")
+    fest = ROLLEN.get(typ[7:]) if typ.startswith("polier:") else None
+    if fest:
+        laufend = sitzungsmodell(daten.get("transcript_path"))
+        return laufend if laufend and STUFEN.index(laufend) < STUFEN.index(fest) else None
+    wunsch = os.environ.get("POLIER_SUBAGENTEN_MODELL", "").lower()
+    if wunsch not in STUFEN or typ not in ERBEN:
         return None
     laufend = sitzungsmodell(daten.get("transcript_path"))
     if laufend is None or STUFEN.index(laufend) <= STUFEN.index(wunsch):
