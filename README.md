@@ -106,7 +106,7 @@ Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](m
 
 **Polier im Betrieb.** `python messung/betrieb.py` wertet die Bautagebücher aller Projekte aus der Historie aus und liest in den Sitzungsprotokollen nach, wie jede Rückfrage ausging: abgelehnt (sie hat etwas Ungewolltes verhindert) oder erlaubt (Bestätigung). Dazu Eingriffe je Arbeitstag und wie viele Sitzungen mit roter Abnahme am Ende grün waren. Diese Zahlen entstehen erst im echten Gebrauch.
 
-**Mit und ohne Polier.** `python messung/messe.py` lässt dieselben Aufgaben mit und ohne Plugin laufen. Mit `--satz gross` kommen drei größere dazu (mehrere Dateien, Regeln mit Randfällen, eine Aufgabe, deren naheliegende Korrektur außerhalb des Umfangs liegt); gezählt werden dann auch Dateien, die außerhalb des Umfangs geändert wurden. Für den großen Satz gibt es noch keine Ergebnisse. Bisher gemessen: fünf kleine Python-Aufgaben, gleiches Modell (Haiku), gleicher Auftrag:
+**Mit und ohne Polier.** `python messung/messe.py` lässt dieselben Aufgaben mit und ohne Plugin laufen. Mit `--satz gross` kommen drei größere dazu (mehrere Dateien, Regeln mit Randfällen, eine Aufgabe, deren naheliegende Korrektur außerhalb des Umfangs liegt); gezählt werden dann auch Dateien, die außerhalb des Umfangs geändert wurden. Gemessen: fünf kleine Python-Aufgaben auf Haiku und die drei größeren auf Sonnet, je Variante gleiches Modell und gleicher Auftrag:
 
 | Messung | Variante | Sofort grün | Korrekturrunden durch den Menschen | Kosten je Lauf (USD) |
 | --- | --- | ---: | ---: | ---: |
@@ -114,8 +114,10 @@ Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](m
 | | mit Polier | 15 von 15 | 0 | 0,0071 |
 | Kriterien, die Claude nicht von selbst sucht ([Details](messung/ergebnisse-versteckt.md)) | ohne Polier | 8 von 10 | 2 | 0,0085 |
 | | mit Polier | 10 von 10 | 0 | 0,0070 |
+| Drei größere Aufgaben, Kriterien versteckt, Sonnet ([Details](messung/ergebnisse-gross-versteckt.md)) | ohne Polier | 14 von 15 | 1 | 0,1487 |
+| | mit Polier | 15 von 15 | 0 | 0,1293 |
 
-Ehrlich gelesen: Wo Claude die Tests ohnehin selbst ausführt, ändert Polier nichts und kostet fast nichts. Wo Kriterien gelten, die Claude nicht von selbst prüft, spart es die Runde, in der du den Fehler zurückmelden müsstest. Die Stichproben sind klein, und größere Aufgaben sind noch nicht gemessen.
+Ehrlich gelesen: Wo Claude die Tests ohnehin selbst ausführt, ändert Polier nichts und kostet fast nichts. Wo Kriterien gelten, die Claude nicht von selbst prüft, spart es die Runde, in der du den Fehler zurückmelden müsstest. Bei den größeren Aufgaben auf Sonnet ist der Unterschied klein: eine gesparte Korrekturrunde in 15 Läufen, und die im Mittel 13 Prozent niedrigeren Kosten hängen zum Teil an einzelnen teuren Läufen ohne Polier; im Median sind es 7 Prozent (0,131 gegen 0,122 USD), bei fünf Läufen je Zelle kann das Zufall sein. In die Umfangs-Falle ist Sonnet in keiner Variante getreten, der Umfangs-Wächter hatte also nichts zu tun. Die Stichproben sind klein (fünf Läufe je Aufgabe und Variante), und eine lange Sitzung mit Komprimierung ist nicht gemessen.
 
 **Kosten im Kontext.** Skills und Gutachter belegen zusammen 146 Tokens je Anfrage (gemessen; in Version 1.1 waren es 711). Vier der fünf Skills stehen nur dann im Kontext, wenn du sie aufrufst. Der Gutachter läuft auf Sonnet, liest eine fertig aufbereitete Änderungsdatei statt selbst zu suchen und antwortet in höchstens acht Befunden. Die Skizze entsteht aus einer kurzen JSON-Beschreibung statt aus geschriebenem HTML. Der Grundriss braucht zwei Runden statt vier. Die Fehlerausgabe der Abnahme ist auf rund 1.500 Tokens begrenzt. Hooks selbst kosten keine Tokens und brauchen 70 bis 90 ms je Aufruf.
 
