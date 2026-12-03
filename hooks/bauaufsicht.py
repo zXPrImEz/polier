@@ -78,6 +78,7 @@ def main():
             "grund": befund["grund"],
         },
         daten.get("cwd") or os.getcwd(),
+        daten,
     )
     if modus == "schatten":
         sys.exit(0)

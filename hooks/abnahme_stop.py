@@ -253,6 +253,7 @@ def entscheide(daten, projekt):
             "kriterien": len(kriterien),
         },
         projekt,
+        daten,
     )
 
     if rot:
