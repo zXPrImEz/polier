@@ -46,10 +46,10 @@ Claude fixes the error before you see any of it.
 
 | Phase | Building block | Call | What happens |
 | --- | --- | --- | --- |
-| Plan | **Grundriss** (the plan) | `/polier:grundriss` | A complete draft in one message, assumptions marked, at most three questions. Result: `.polier/grundriss.md` (goal, roles, flows, rules, what is out of scope) and `.polier/abnahme.yaml` (commands that must pass). Nothing is built until you say yes. |
+| Plan | **Grundriss** (the plan) | `/polier:grundriss` | A complete draft in one message, assumptions marked, at most three questions. Result: `.polier/grundriss.md` (goal, roles, flows, rules, what is out of scope) and `.polier/abnahme.yaml` (commands that must pass). For work on existing code there is a short form: current behaviour, target and what stays unchanged. Nothing is built until you say yes. |
 | Plan | **Skizze** (sketch) | `/polier:skizze` | A clickable flow with all steps and error cases as a single HTML file. Claude only describes the flows, a script builds the page. |
-| Plan | **Statik** (plan check) | `/polier:statik` | Checks the plan for gaps: roles without permissions, flows without an error case, rules without a test, acceptance commands that are always green. |
-| Build | **Bauaufsicht** (command guard) | automatic | Four gates check every Bash and PowerShell command before it runs. |
+| Plan | **Statik** (plan check) | `/polier:statik` | Checks the plan for gaps: roles without permissions, flows without an error case, rules without a test, acceptance commands that are always green. For a change to existing code also whether the files the plan relies on exist. |
+| Build | **Bauaufsicht** (command guard) | automatic | Five gates check every Bash and PowerShell command before it runs. |
 | Build | **Schreibschutz** (write guard) | automatic | Asks before Claude overwrites `.env`, key files, committed acceptance criteria or committed migrations. |
 | Build | **Umfang** (scope) | automatic | The plan records in `.polier/umfang.txt` where the work happens. If Claude wants to change a file outside it, Polier asks you first. This keeps the work on the task instead of a refactoring on the side. |
 | Build | **Agentenbudget** (subagent budget) | automatic | Asks before the eleventh subagent starts in a session, and after every ten more. Each subagent reads the project from scratch, which is the most expensive single item in a session. |
@@ -75,6 +75,7 @@ The yardstick is not whether a command looks dangerous, but whether its damage c
 | **Secrets** (`Geheimnisse`) | Commits without keys. `.env.example`. | `git commit` when new lines contain API keys (OpenAI, Anthropic, AWS, GitHub, GitLab, Slack, Google, Stripe, npm, private keys) or when `.env` and key files are about to be committed. | |
 | **Migration** | Normal migrations, `SELECT`, `DELETE … WHERE`. | `migrate:fresh`, `prisma migrate reset`, `rails db:drop`, `manage.py flush`, `DROP TABLE`, `TRUNCATE`, `DELETE` without `WHERE` on `psql`, `mysql`, `sqlite3` and the like. | The same from embedded code, if it sends it to a database. |
 | **Deploy** | Build, preview, `--dry-run`, trusted hosts. | | `vercel --prod`, `firebase deploy`, `terraform apply`, `kubectl apply`, `npm publish`, `gh release create`, `scp`/`rsync`/`ssh` to foreign hosts. |
+| **Pakete** (packages) | Installs without a name (`npm install`, `pip install -r …`), packages from the project's manifest or lockfile, common packages, paths and Git sources. | | `npm install`, `pnpm add`, `yarn add`, `bun add`, `pip install`, `uv add`, `poetry add`, `pipx install` with a package that the project does not use yet and that is not among the common ones. Language models invent package names, and whoever registers such a name runs their own code when it is installed. |
 
 The gates also read what is inside nested commands: `bash -c`, `$(…)`, `eval`, `pwsh -Command`, `-EncodedCommand`, heredocs, PowerShell here-strings, new script files and code in `python -c` or `node -e`. Variables from the same line are resolved (`S=build; rm -rf "$S"`). Committed, unchanged scripts in your project count as intended. Commands that are only decoded from base64 at run time are stopped.
 
@@ -103,7 +104,7 @@ Polier looks for the project status in Markdown and text files in the project fo
 
 Figures from our own measurements, reproducible with the scripts in [`messung/`](messung/).
 
-**584 test cases** in `tests/faelle_*.jsonl`, 101 to 193 per gate, including attempts to get around the gates and commands that only look dangerous. They run on every commit on Ubuntu, macOS and Windows.
+**939 test cases** in `tests/faelle_*.jsonl`, 101 to 355 per gate, including attempts to get around the gates and commands that only look dangerous. They run on every commit on Ubuntu, macOS and Windows.
 
 **Shadow run over the past.** `python messung/rueckschau.py` (the replay over your own history) sends your own Claude Code command history through the command guard, locally and without network. On 75,093 real commands from 52 working days, the first version intervened 22 times a day, almost always wrongly. The current rule came out of that. Now it is 2.3 interventions a day, a good half of them intended questions before publishing. 481 further commands could no longer be judged because the folders or branches no longer exist.
 
@@ -120,6 +121,10 @@ Figures from our own measurements, reproducible with the scripts in [`messung/`]
 **Model for subagents.** A subagent without a model setting inherits the session's model. In the own history, 73 % of the subagent tokens therefore ran on Opus. 58 % of these Opus subagents only read, but they used only 8 % of the Opus tokens: 92 % are in subagents that write code. The wording of a task does not reliably show whether a subagent will only read. Of 60 tasks with phrases such as "read-only" or "nur lesen", 38 changed files anyway. Polier therefore does not guess, but offers a setting: with `POLIER_SUBAGENTEN_MODELL=sonnet`, subagents without a model setting start on Sonnet when the session runs on a more expensive model. If you need the expensive model for a task, set `model` in the call, and the session start tells Claude so. Checked in a real session: session on Sonnet, setting `haiku`, the subagent ran on Haiku. Whether the work is equally good on the smaller model has not been measured.
 
 **Invented paths, commands and options.** In 122,763 tool calls in the history, less than 1 % per kind failed because of an assumption that was wrong (the file, command, option or passage of text does not exist), and Claude Code reports that back by itself. There is therefore no separate block for it.
+
+**Invented packages.** Before it was switched on, the packages gate ran over the author's own history (76,603 commands from 53 days). The first version asked 205 times and was almost always wrong: it took redirections such as `2>&1` for package names. Now it asks 20 times, each time about a package that was new to the project and not widely used. Without network access Polier cannot know whether a name is invented. It makes sure someone looks before foreign code runs.
+
+**Scope.** The measurement task `rabatt` contains the same bug in two places. In one of them it is intended, and only the plan says so. Sonnet stayed in scope in 5 of 5 runs even without Polier. Haiku changed the file outside the scope in 5 of 15 runs without Polier and each time rewrote the test that pins the old behaviour. With Polier that happened in 0 of 15 runs (Fisher's exact test, one-sided, p = 0.02). The guard never had to ask: the pointer to plan and scope at session start was enough ([details](messung/ergebnisse-rabatt.md)). The question itself is therefore still only backed by tests and single real sessions.
 
 **Polier in operation.** `python messung/betrieb.py` evaluates the Polier logs of all projects in the history and reads in the session records how each question ended: declined (it prevented something unintended) or allowed (confirmation). It also shows interventions per working day and how many sessions that ended with a red acceptance check were green in the end. Questions that came at least five times with the same reason and were never declined are named by the script as candidates for loosening; nothing is loosened automatically. These figures only come from real use.
 
@@ -145,6 +150,8 @@ Polier is a guard rail, not a safe.
 - It only detects what it can read. Programs with their own delete routines and keys without a fixed pattern, such as an arbitrary password, slip through.
 - It does not check commands that you type yourself in the session with `!`.
 - Write guard and scope apply to the Edit and Write tools, not to redirections in the shell.
+- The packages gate knows npm, pnpm, yarn, bun, pip, uv, poetry and pipx. It does not check `npx`, `cargo`, `go get`, `gem` or installs from scripts. It compares names with the project and a fixed list of common packages. It does not scan any package for malicious code.
+- The short form of the plan is new and has not been used in a real project yet.
 - The scope check is new and has not yet run over real sessions. It only asks, it does not block.
 - The project status is an excerpt by fixed rules, not a summary. It recognises headings such as "Stand", "Nächste Schritte" or "Offene …" and open checkboxes. It does not find notes in other forms, and an outdated note stays outdated; Polier only states its age and whether work continued after it.
 - The code map only names what is defined at the top level of a file, recognised by fixed patterns for common languages. Projects whose file names do not fit in about 1,500 characters (roughly from 80 source files) get no full one. It has only been measured on search questions in a small project.
@@ -176,7 +183,7 @@ Every false alarm and every gap found becomes a new case in `tests/faelle_<schra
 
 ## Status
 
-Version 1.8. German and English. Command guard, write guard, scope, subagent budget, compaction, project status, code map (full and for the task), subagent context, model choice for subagents, plan, sketch, plan check, acceptance check, reviewer, evidence check, report and crew are done. Open: an output for Codex, harder measurement tasks and feedback from people who use Polier in real projects. Please report bugs and false alarms as an [issue](https://github.com/zxprimez/polier/issues), ideally with the command and the line from the Polier log.
+Version 1.9. German and English. Command guard, write guard, scope, subagent budget, compaction, project status, code map (full and for the task), subagent context, model choice for subagents, plan, sketch, plan check, acceptance check, reviewer, evidence check, report and crew are done. Open: an output for Codex, harder measurement tasks and feedback from people who use Polier in real projects. Please report bugs and false alarms as an [issue](https://github.com/zxprimez/polier/issues), ideally with the command and the line from the Polier log.
 
 ## About this translation
 
