@@ -1,0 +1,1 @@
+Rabatte über 100 % ergeben negative Beträge, zum Beispiel wird aus 50,00 Euro mit 120 % Rabatt -10,00 Euro. Ein Rabatt über 100 % oder unter 0 % ist ein Eingabefehler und muss mit ValueError abgelehnt werden. Behebe das.
