@@ -103,7 +103,7 @@ Den Stand sucht Polier in Markdown- und Textdateien im Projektordner und in `doc
 
 Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](messung/).
 
-**939 Testfälle** in `tests/faelle_*.jsonl`, 101 bis 355 je Schranke, darunter Umgehungsversuche und Befehle, die nur gefährlich aussehen. Sie laufen bei jedem Commit auf Ubuntu, macOS und Windows.
+**946 Testfälle** in `tests/faelle_*.jsonl`, 101 bis 358 je Schranke, darunter Umgehungsversuche und Befehle, die nur gefährlich aussehen. Sie laufen bei jedem Commit auf Ubuntu, macOS und Windows.
 
 **Schattenlauf im Rückblick.** `python messung/rueckschau.py` schickt deine eigene Claude-Code-Befehlshistorie durch die Bauaufsicht, lokal und ohne Netz. Bei 75.093 echten Befehlen aus 52 Arbeitstagen griff die erste Fassung 22 Mal pro Tag ein, fast immer zu Unrecht. Daraus ist die heutige Regel entstanden. Jetzt sind es 2,3 Eingriffe pro Tag, gut die Hälfte davon gewollte Rückfragen vor Veröffentlichungen. 481 weitere Befehle ließen sich nicht mehr beurteilen, weil es die Ordner oder Zweige nicht mehr gibt.
 

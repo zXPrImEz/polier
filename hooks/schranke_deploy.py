@@ -3,7 +3,7 @@
 import os
 import re
 
-from befehl import basis, git_unterbefehl, ohne_runner
+from befehl import basis, git_unterbefehl, ohne_runner, trockenlauf
 from sprache import t as _t
 
 NAME = "Deploy"
@@ -110,7 +110,7 @@ def pruefe_teil(teil):
     p, args = basis(w[0]), w[1:]
     p = ALIASE.get(p.split("@")[0], p.split("@")[0]) if not p.startswith("@") else p  # vercel@latest
     al = [a.lower() for a in args]
-    if any(a.startswith(("--dry-run", "--dryrun")) for a in al):
+    if trockenlauf(al):
         return None
     if p in ("ssh", "scp", "rsync", "sftp") and _vertraut(p, args):
         return None
