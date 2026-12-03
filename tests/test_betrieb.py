@@ -60,6 +60,19 @@ class Betrieb(unittest.TestCase):
         self.assertIn("2 von 2 Sitzungen wollten mit roten Kriterien aufhören, 1 davon endeten grün", text)
         self.assertIn("laden", text.splitlines()[-1])
 
+    def test_immer_erlaubte_rueckfragen_werden_kandidaten(self):
+        frage = {"schranke": "Deploy", "urteil": "ask", "modus": "scharf", "sitzung": "s1", "zeit": "2026-12-04T10:00"}
+        oft = [{**frage, "grund": "ssh auf server.example", "aufruf": f"a{n}"} for n in range(betrieb.AB_IMMER)]
+        gemischt = [{**frage, "grund": "git push auf main", "aufruf": f"b{n}"} for n in range(betrieb.AB_IMMER + 1)]
+        selten = [{**frage, "grund": "npm publish", "aufruf": "c0"}]
+        self.tagebuch(oft + gemischt + selten)
+        zeilen = [ergebnis(e["aufruf"]) for e in oft + gemischt[1:] + selten]
+        self.protokoll("s1", [*zeilen, ergebnis("b0", "user-rejected")])
+        text = betrieb.auswertung(self.historie)
+        self.assertIn(f"   {betrieb.AB_IMMER}x Deploy: ssh auf server.example", text)
+        self.assertNotIn("x Deploy: git push auf main", text)  # einmal abgelehnt: die Rückfrage hat ihren Zweck
+        self.assertNotIn("x Deploy: npm publish", text)
+
     def test_ohne_tagebuch_und_mit_genanntem_projekt(self):
         self.assertIn("Kein Bautagebuch", betrieb.auswertung(self.historie))
         self.tagebuch([{"zeit": "2026-12-04T10:00:00", "schranke": "Deploy", "urteil": "ask", "modus": "scharf"}])
