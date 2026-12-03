@@ -4,6 +4,8 @@
 Findet, was sich ohne Verständnis prüfen lässt: fehlende Abschnitte, stehengebliebene Platzhalter,
 Rollen ohne Rechte, Abläufe ohne Schritte, unlesbare oder immer grüne Kriterien und Befehle, die es nicht gibt.
 Was Verständnis braucht (Widersprüche, Regeln ohne passenden Test), prüft der Skill selbst.
+Ein Grundriss mit Abschnitt "Ist" ist eine Änderung an bestehendem Code: Er braucht andere Abschnitte,
+und die Dateien, die er unter "Ist" nennt, müssen im Projekt existieren.
 Aufruf: python statik.py [Projektordner]. Exit-Code 1, wenn es Befunde gibt.
 """
 
@@ -20,6 +22,16 @@ from sprache import t  # noqa: E402
 
 # je Abschnitt der deutsche und der englische Name
 PFLICHT = (("Ziel", "Goal"), ("Rollen", "Roles"), ("Abläufe", "Flows"), ("Regeln", "Rules"), ("Abnahme", "Acceptance"))
+PFLICHT_AENDERUNG = (
+    ("Ziel", "Goal"),
+    ("Ist", "Current"),
+    ("Soll", "Target"),
+    ("Bleibt unverändert", "Stays unchanged"),
+    ("Abnahme", "Acceptance"),
+)
+IST = ("Ist", "Current")
+ZEILENNUMMER = re.compile(r":\d+(-\d+)?$")
+DATEIENDUNG = re.compile(r"\.[A-Za-z0-9]{1,5}$")
 IMMER_GRUEN = re.compile(r"^\s*(true|:|exit\s+0|echo\b.*|rem\b.*)\s*$", re.I)
 SHELL_EINGEBAUT = {"cd", "set", "export", "call", "if", "for"}
 
@@ -40,10 +52,42 @@ def _tabellenzeilen(inhalt):
     return [[zelle.strip() for zelle in z.strip().strip("|").split("|")] for z in zeilen[2:]]
 
 
-def pruefe_grundriss(text):
+def _genannte_pfade(inhalt):
+    """Alle Angaben in Backticks, die wie ein Pfad aussehen, ohne angehängte Zeilennummer."""
+    pfade = []
+    for angabe in re.findall(r"`([^`\n]+)`", inhalt):
+        pfad = ZEILENNUMMER.sub("", angabe.strip())
+        if re.search(r"[\s{*]", pfad) or pfad.startswith("-"):
+            continue
+        if "/" in pfad or DATEIENDUNG.search(pfad):
+            pfade.append(pfad)
+    return pfade
+
+
+def _pruefe_genannte_dateien(ist, projekt):
+    pfade = _genannte_pfade(ist)
+    if not pfade:
+        return [
+            t(
+                "Grundriss: 'Ist' nennt keine Datei. Nenn, wo der Code liegt",
+                "Plan: 'Current' names no file. Say where the code is",
+            )
+        ]
+    return [
+        t(
+            f"Grundriss: `{pfad}` aus 'Ist' gibt es im Projekt nicht",
+            f"Plan: `{pfad}` from 'Current' does not exist in the project",
+        )
+        for pfad in dict.fromkeys(pfade)
+        if not (projekt / pfad).exists()
+    ]
+
+
+def pruefe_grundriss(text, projekt=None):
     befunde = []
     abschnitte = _abschnitte(text)
-    for de, en in PFLICHT:
+    ist = _hole(abschnitte, IST)
+    for de, en in PFLICHT if ist is None else PFLICHT_AENDERUNG:
         if _hole(abschnitte, (de, en)) is None:
             befunde.append(t(f"Grundriss: Abschnitt '{de}' fehlt", f"Plan: section '{en}' is missing"))
     for platzhalter in sorted(set(re.findall(r"\{[^{}\n]{2,60}\}", text)))[:10]:
@@ -75,6 +119,16 @@ def pruefe_grundriss(text):
     regeln = [z for z in (regeln_text or "").splitlines() if z.strip().startswith(("- ", "* "))]
     if regeln_text is not None and not regeln:
         befunde.append(t("Grundriss: Unter 'Regeln' steht keine Regel", "Plan: there is no rule under 'Rules'"))
+    unveraendert = _hole(abschnitte, ("Bleibt unverändert", "Stays unchanged"))
+    if unveraendert is not None and not re.search(r"^\s*[-*] ", unveraendert, re.M):
+        befunde.append(
+            t(
+                "Grundriss: Unter 'Bleibt unverändert' steht nichts",
+                "Plan: nothing is listed under 'Stays unchanged'",
+            )
+        )
+    if ist is not None and projekt is not None:
+        befunde += _pruefe_genannte_dateien(ist, projekt)
     return befunde
 
 
@@ -131,7 +185,7 @@ def main():
             befunde.append(t(f".polier/{name} fehlt", f".polier/{name} is missing"))
             continue
         text = pfad.read_text(encoding="utf-8")
-        befunde += pruefung(text) if name == "grundriss.md" else pruefung(text, projekt)
+        befunde += pruefung(text, projekt)
     for befund in befunde:
         print(f"- {befund}")
     print(

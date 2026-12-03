@@ -113,6 +113,108 @@ class Grundriss(unittest.TestCase):
             self.assertIn(erwartet, befunde)
 
 
+AENDERUNG = """# Änderung: Rundung bei Rabatten
+
+Stand: 2026-12-03
+
+## Ziel
+
+Max Mustermann sieht auf der Rechnung den richtig gerundeten Rabatt.
+
+## Ist
+
+Ein Rabatt von 10 Prozent auf 0,05 Euro ergibt 0,01 Euro zu viel.
+
+Wo im Code: `datei.py:12`, Funktion rabatt
+
+## Soll
+
+Der Rabatt wird kaufmännisch gerundet.
+
+## Bleibt unverändert
+
+- Die Summe ohne Rabatt.
+
+## Nicht im Umfang
+
+- Die Anzeige der Währung.
+
+## Abnahme
+
+| Kriterium | Prüft | Befehl in abnahme.yaml |
+| --- | --- | --- |
+| Tests | Soll und Bestehendes | python -m unittest |
+"""
+
+AENDERUNG_EN = (
+    AENDERUNG.replace("## Ziel", "## Goal")
+    .replace("## Ist", "## Current")
+    .replace("## Soll", "## Target")
+    .replace("## Bleibt unverändert", "## Stays unchanged")
+    .replace("## Abnahme", "## Acceptance")
+)
+
+
+class Aenderung(unittest.TestCase):
+    def setUp(self):
+        self._ordner = tempfile.TemporaryDirectory()
+        self.addCleanup(self._ordner.cleanup)
+        self.projekt = Path(self._ordner.name)
+        (self.projekt / "datei.py").write_text("", encoding="utf-8")
+
+    def befunde(self, text):
+        return "\n".join(pruefe_grundriss(text, self.projekt))
+
+    def test_vollstaendige_aenderung_hat_keine_befunde(self):
+        self.assertEqual(pruefe_grundriss(AENDERUNG, self.projekt), [])
+
+    def test_ohne_projekt_wird_nur_die_form_geprueft(self):
+        text = AENDERUNG.replace("`datei.py:12`", "`gibtsnicht.py`")
+        self.assertEqual(pruefe_grundriss(text), [])
+
+    def test_genannter_pfad_ohne_datei_wird_gemeldet(self):
+        text = AENDERUNG.replace("`datei.py:12`", "`src/erfunden.py`")
+        self.assertIn("`src/erfunden.py` aus 'Ist' gibt es im Projekt nicht", self.befunde(text))
+
+    def test_zeilennummer_wird_vor_der_pruefung_abgeschnitten(self):
+        for angabe in ("datei.py:12", "datei.py:12-30"):
+            self.assertEqual(pruefe_grundriss(AENDERUNG.replace("datei.py:12", angabe), self.projekt), [])
+        text = AENDERUNG.replace("datei.py:12", "weg.py:12")
+        self.assertIn("`weg.py` aus 'Ist'", self.befunde(text))
+
+    def test_ist_ohne_pfad_wird_gemeldet(self):
+        text = AENDERUNG.replace("Wo im Code: `datei.py:12`, Funktion rabatt", "Wo im Code: in der Rechnung")
+        self.assertIn("'Ist' nennt keine Datei", self.befunde(text))
+
+    def test_leeres_bleibt_unveraendert_wird_gemeldet(self):
+        text = AENDERUNG.replace("- Die Summe ohne Rabatt.", "")
+        self.assertIn("Unter 'Bleibt unverändert' steht nichts", self.befunde(text))
+
+    def test_fehlendes_soll_wird_gemeldet(self):
+        text = AENDERUNG.replace("## Soll", "## Wunsch")
+        self.assertIn("'Soll' fehlt", self.befunde(text))
+
+    def test_englische_form_wird_erkannt(self):
+        self.assertEqual(pruefe_grundriss(AENDERUNG_EN, self.projekt), [])
+        text = AENDERUNG_EN.replace("## Target", "## Wish")
+        self.assertIn("'Soll' fehlt", self.befunde(text))
+        self.assertNotIn("'Rollen' fehlt", self.befunde(text))
+
+    def test_beide_vorlagen_haben_platzhalter(self):
+        for name in ("aenderung.md", "aenderung.en.md"):
+            vorlage = VORLAGE.with_name(name).read_text(encoding="utf-8")
+            befunde = "\n".join(pruefe_grundriss(vorlage, self.projekt))
+            self.assertIn("Platzhalter", befunde, name)
+            self.assertNotIn("'Rollen' fehlt", befunde, name)
+
+    def test_normaler_grundriss_verlangt_weiter_rollen_ablaeufe_regeln(self):
+        text = "# Grundriss: Leer\n\n## Ziel\n\nFamilie Mustermann.\n\n## Abnahme\n\nx\n"
+        befunde = self.befunde(text)
+        for erwartet in ("'Rollen' fehlt", "'Abläufe' fehlt", "'Regeln' fehlt"):
+            self.assertIn(erwartet, befunde)
+        self.assertNotIn("'Soll' fehlt", befunde)
+
+
 class Abnahme(unittest.TestCase):
     def test_gute_abnahme(self):
         text = f"kriterien:\n  - name: Tests\n    befehl: {Path(sys.executable).name} -m unittest\n"

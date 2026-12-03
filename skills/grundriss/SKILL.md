@@ -1,6 +1,6 @@
 ---
 name: grundriss
-description: Bauplan und prüfbare Kriterien, bevor gebaut wird / Plan and testable criteria before building something new
+description: Bauplan und prüfbare Kriterien, bevor gebaut oder geändert wird / Plan and testable criteria before building or changing something
 ---
 
 # Grundriss
@@ -11,6 +11,7 @@ Du klärst eine Idee, bevor gebaut wird. Am Ende stehen `.polier/grundriss.md` (
 
 2. **Entwurf zuerst.** Schreib in einer Nachricht einen vollständigen Vorschlag mit diesen sechs Punkten, knapp und konkret:
    Ziel (was, für wen) · Rollen (wer darf was) · Abläufe (Schritte, je ein Fehlerfall) · Regeln (was nie passieren darf) · Nicht im Umfang · Fertig (woran man es prüft).
+   Geht es um bestehenden Code (Fehler, Umbau, Erweiterung), gilt die kurze Form: Ziel · Ist (was heute passiert und wo im Code; die genannten Dateien vorher wirklich lesen, keine Pfade raten) · Soll · Bleibt unverändert · Nicht im Umfang · Fertig. Vorlage `vorlagen/aenderung.md`. Bei einem Fehler gehört ein Test zur Aufgabe, der ihn zeigt und vor der Korrektur rot ist. Die bestehenden Tests für "Bleibt unverändert" gehören in die Abnahme. Rollen, Abläufe und Daten entfallen.
    Markiere jede Annahme mit "(Annahme)". Stell am Ende höchstens drei Fragen, nur zu dem, was du nicht sinnvoll annehmen kannst. Lässt die Idee kein Ziel erkennen, frag zuerst nur danach.
 
 3. **Einarbeiten.** Übernimm die Antworten. Frag nur nach, wenn eine Antwort etwas Neues aufwirft, dann eine Frage pro Nachricht. Was offen bleibt, kommt unter "Offene Fragen".
@@ -35,6 +36,6 @@ Du klärst eine Idee, bevor gebaut wird. Am Ende stehen `.polier/grundriss.md` (
 
 Kein Code vor dem Ja. Kriterien später nie abschwächen, um sie grün zu bekommen: Will die Person sie ändern, ändert sich der Bauplan mit. Beispielnamen immer neutral (Max Mustermann).
 
-Schreibt die Person Englisch, nimm die Vorlagen `vorlagen/grundriss.en.md` und `vorlagen/abnahme.en.yaml`.
+Schreibt die Person Englisch, nimm die Vorlagen `vorlagen/grundriss.en.md` (kurze Form: `vorlagen/aenderung.en.md`) und `vorlagen/abnahme.en.yaml`.
 
 Antworte und schreib in der Sprache der Person.
