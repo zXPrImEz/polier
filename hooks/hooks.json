@@ -32,6 +32,27 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/agentenbudget.py\" || python \"${CLAUDE_PLUGIN_ROOT}/hooks/agentenbudget.py\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/komprimierung.py\" || python \"${CLAUDE_PLUGIN_ROOT}/hooks/komprimierung.py\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [

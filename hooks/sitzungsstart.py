@@ -22,11 +22,13 @@ def hinweis(projekt):
         with open(os.path.join(ordner, "abnahme.yaml"), encoding="utf-8") as f:
             namen = [k["name"] for k in lies_kriterien(f.read())]
     except (OSError, Unlesbar):
-        return text
+        namen = []
     if namen:
         text += (
             f" Beim Beenden prüft die Abnahme {len(namen)} Kriterien aus .polier/abnahme.yaml: {', '.join(namen[:8])}."
         )
+    if os.path.isfile(os.path.join(ordner, "umfang.txt")):
+        text += " Der Umfang steht in .polier/umfang.txt: Was darüber hinausgeht, wird genannt statt gebaut."
     return text
 
 
