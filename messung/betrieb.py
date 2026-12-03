@@ -3,7 +3,9 @@
 
 Die Projekte findet das Skript über die Arbeitsordner in der Claude-Code-Historie. Zu jeder Rückfrage sucht es im
 Sitzungsprotokoll das Ergebnis des Aufrufs. Abgelehnt heißt: Der Eingriff hat etwas verhindert, das du nicht
-wolltest. Erlaubt heißt: Er war eine gewollte Bestätigung oder unnötig. Lokal, ohne Netz, kostet keine Tokens.
+wolltest. Erlaubt heißt: Er war eine gewollte Bestätigung oder unnötig.
+Rückfragen, die immer wieder mit demselben Grund kamen und nie abgelehnt wurden, nennt es als Kandidaten zum
+Lockern. Gelockert wird nichts von selbst. Lokal, ohne Netz, kostet keine Tokens.
 
 Aufruf: python messung/betrieb.py [--ordner ~/.claude/projects] [--tage 14] [Projektordner ...]
 """
@@ -20,6 +22,7 @@ sys.path.insert(0, str(REPO / "skills" / "bericht"))
 from bericht import bericht, lade  # noqa: E402
 
 TAGEBUCH = Path(".polier") / "bautagebuch.jsonl"
+AB_IMMER = 5  # so oft muss dieselbe Rückfrage erlaubt worden sein, bevor sie als entbehrlich gilt
 
 
 def tagebuch_zu(ordner):
@@ -125,6 +128,15 @@ def auswertung(historie, projekte=(), tage=0):
         zeilen.append(f"  {schranke[:28]:28} {sum(zaehler.values()):>4}: {teile}")
     if not fragen:
         zeilen.append("  keine")
+    je_grund = defaultdict(Counter)
+    for e in fragen:
+        je_grund[(str(e["schranke"]), str(e.get("grund", ""))[:100])][ausgang(e, gefunden)] += 1
+    immer = [(z["erlaubt"], s, g) for (s, g), z in je_grund.items() if z["erlaubt"] >= AB_IMMER and len(z) == 1]
+    zeilen.append(
+        f"Immer erlaubt (mindestens {AB_IMMER} Mal, nie abgelehnt): Kandidaten zum Lockern, etwa über "
+        "POLIER_VERTRAUTE_HOSTS oder ein Muster in .polier/umfang.txt"
+    )
+    zeilen += [f"  {n:>4}x {s}: {g}" for n, s, g in sorted(immer, reverse=True)[:10]] or ["  keine"]
 
     je_sitzung = defaultdict(list)
     for e in alle:
