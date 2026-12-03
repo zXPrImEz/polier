@@ -44,10 +44,10 @@ Claude behebt den Fehler, bevor du etwas davon siehst.
 
 | Phase | Baustein | Aufruf | Was passiert |
 | --- | --- | --- | --- |
-| Planen | **Grundriss** | `/polier:grundriss` | Ein vollständiger Entwurf in einer Nachricht, Annahmen markiert, höchstens drei Fragen. Ergebnis: `.polier/grundriss.md` (Ziel, Rollen, Abläufe, Regeln, was nicht dazugehört) und `.polier/abnahme.yaml` (Befehle, die grün sein müssen). Gebaut wird erst nach deinem Ja. |
+| Planen | **Grundriss** | `/polier:grundriss` | Ein vollständiger Entwurf in einer Nachricht, Annahmen markiert, höchstens drei Fragen. Ergebnis: `.polier/grundriss.md` (Ziel, Rollen, Abläufe, Regeln, was nicht dazugehört) und `.polier/abnahme.yaml` (Befehle, die grün sein müssen). Für Arbeit an bestehendem Code gibt es eine kurze Form: Ist, Soll und was unverändert bleibt. Gebaut wird erst nach deinem Ja. |
 | Planen | **Skizze** | `/polier:skizze` | Ein klickbarer Ablauf mit allen Schritten und Fehlerfällen als eine HTML-Datei. Claude beschreibt nur die Abläufe, die Seite baut ein Skript. |
-| Planen | **Statik** | `/polier:statik` | Prüft den Bauplan auf Lücken: Rollen ohne Rechte, Abläufe ohne Fehlerfall, Regeln ohne Test, Abnahmebefehle, die immer grün sind. |
-| Bauen | **Bauaufsicht** | automatisch | Vier Schranken prüfen jeden Bash- und PowerShell-Befehl, bevor er läuft. |
+| Planen | **Statik** | `/polier:statik` | Prüft den Bauplan auf Lücken: Rollen ohne Rechte, Abläufe ohne Fehlerfall, Regeln ohne Test, Abnahmebefehle, die immer grün sind. Bei einer Änderung an bestehendem Code auch, ob es die Dateien gibt, auf die der Plan sich stützt. |
+| Bauen | **Bauaufsicht** | automatisch | Fünf Schranken prüfen jeden Bash- und PowerShell-Befehl, bevor er läuft. |
 | Bauen | **Schreibschutz** | automatisch | Fragt nach, bevor Claude `.env`, Schlüsseldateien, committete Abnahmekriterien oder committete Migrationen überschreibt. |
 | Bauen | **Umfang** | automatisch | Der Grundriss hält in `.polier/umfang.txt` fest, wo gebaut wird. Will Claude eine Datei außerhalb ändern, fragt Polier dich vorher. So bleibt es bei der Aufgabe statt bei einem Umbau nebenbei. |
 | Bauen | **Agentenbudget** | automatisch | Fragt nach, bevor in einer Sitzung der elfte Subagent startet, und danach nach je zehn weiteren. Jeder Subagent liest das Projekt neu ein, das ist der teuerste Einzelposten einer Sitzung. |
@@ -73,6 +73,7 @@ Maßstab ist nicht, ob ein Befehl gefährlich aussieht, sondern ob sich sein Sch
 | **Geheimnisse** | Commits ohne Schlüssel. `.env.example`. | `git commit`, wenn neue Zeilen API-Schlüssel enthalten (OpenAI, Anthropic, AWS, GitHub, GitLab, Slack, Google, Stripe, npm, private Schlüssel) oder `.env` und Schlüsseldateien mitwollen. | |
 | **Migration** | Normale Migrationen, `SELECT`, `DELETE … WHERE`. | `migrate:fresh`, `prisma migrate reset`, `rails db:drop`, `manage.py flush`, `DROP TABLE`, `TRUNCATE`, `DELETE` ohne `WHERE` an `psql`, `mysql`, `sqlite3` und Co. | Dasselbe aus eingebettetem Code, wenn er es an eine Datenbank schickt. |
 | **Deploy** | Build, Vorschau, `--dry-run`, vertraute Rechner. | | `vercel --prod`, `firebase deploy`, `terraform apply`, `kubectl apply`, `npm publish`, `gh release create`, `scp`/`rsync`/`ssh` auf fremde Rechner. |
+| **Pakete** | Installation ohne Namen (`npm install`, `pip install -r …`), Pakete aus Manifest oder Lockfile des Projekts, verbreitete Pakete, Pfade und Git-Quellen. | | `npm install`, `pnpm add`, `yarn add`, `bun add`, `pip install`, `uv add`, `poetry add`, `pipx install` mit einem Paket, das das Projekt noch nicht führt und das nicht zu den verbreiteten gehört. Sprachmodelle erfinden Paketnamen, und wer so einen Namen belegt, führt beim Installieren eigenen Code aus. |
 
 Die Schranken lesen auch, was in verschachtelten Befehlen steckt: `bash -c`, `$(…)`, `eval`, `pwsh -Command`, `-EncodedCommand`, Heredocs, PowerShell-Here-Strings, neue Skriptdateien und Code in `python -c` oder `node -e`. Variablen aus derselben Zeile werden aufgelöst (`S=build; rm -rf "$S"`). Committete, unveränderte Skripte deines Projekts gelten als gewollt. Befehle, die erst beim Ausführen per base64 entschlüsselt werden, halten an.
 
@@ -102,7 +103,7 @@ Den Stand sucht Polier in Markdown- und Textdateien im Projektordner und in `doc
 
 Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](messung/).
 
-**584 Testfälle** in `tests/faelle_*.jsonl`, 101 bis 193 je Schranke, darunter Umgehungsversuche und Befehle, die nur gefährlich aussehen. Sie laufen bei jedem Commit auf Ubuntu, macOS und Windows.
+**939 Testfälle** in `tests/faelle_*.jsonl`, 101 bis 355 je Schranke, darunter Umgehungsversuche und Befehle, die nur gefährlich aussehen. Sie laufen bei jedem Commit auf Ubuntu, macOS und Windows.
 
 **Schattenlauf im Rückblick.** `python messung/rueckschau.py` schickt deine eigene Claude-Code-Befehlshistorie durch die Bauaufsicht, lokal und ohne Netz. Bei 75.093 echten Befehlen aus 52 Arbeitstagen griff die erste Fassung 22 Mal pro Tag ein, fast immer zu Unrecht. Daraus ist die heutige Regel entstanden. Jetzt sind es 2,3 Eingriffe pro Tag, gut die Hälfte davon gewollte Rückfragen vor Veröffentlichungen. 481 weitere Befehle ließen sich nicht mehr beurteilen, weil es die Ordner oder Zweige nicht mehr gibt.
 
@@ -119,6 +120,10 @@ Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](m
 **Modell der Subagenten.** Ein Subagent ohne Modellangabe erbt das Modell der Sitzung. In der eigenen Historie liefen deshalb 73 % der Subagenten-Tokens auf Opus. 58 % dieser Opus-Subagenten haben nur gelesen, sie verbrauchten aber nur 8 % der Opus-Tokens: 92 % stecken in Subagenten, die Code schreiben. Am Wortlaut eines Auftrags lässt sich nicht verlässlich erkennen, ob ein Subagent nur lesen wird. Von 60 Aufträgen mit Sätzen wie „read-only“ oder „nur lesen“ änderten 38 trotzdem Dateien. Polier rät deshalb nicht, sondern bietet eine Einstellung: Mit `POLIER_SUBAGENTEN_MODELL=sonnet` starten Subagenten ohne Modellangabe auf Sonnet, wenn die Sitzung auf einem teureren Modell läuft. Wer das teure Modell für einen Auftrag braucht, setzt `model` im Aufruf, und der Sitzungsstart sagt Claude das. In einer echten Sitzung geprüft: Sitzung auf Sonnet, Einstellung `haiku`, der Subagent lief auf Haiku. Ob die Arbeit auf dem kleineren Modell gleich gut wird, ist nicht gemessen.
 
 **Erfundene Pfade, Befehle und Optionen.** In 122.763 Werkzeugaufrufen der Historie scheiterte je Art weniger als 1 % an einer Annahme, die nicht stimmte (Datei, Befehl, Option oder Textstelle gibt es nicht), und Claude Code meldet das von selbst zurück. Eine eigene Sperre dafür gibt es deshalb nicht.
+
+**Erfundene Pakete.** Die Schranke Pakete lief vor dem Einbau über die eigene Historie (76.603 Befehle aus 53 Tagen). Die erste Fassung fragte 205-mal und fast immer zu Unrecht: Sie hielt Umleitungen wie `2>&1` für Paketnamen. Jetzt sind es 20 Rückfragen, jede zu einem Paket, das neu im Projekt und wenig verbreitet war. Ob ein Name erfunden ist, kann Polier ohne Netz nicht wissen. Es sorgt dafür, dass jemand hinsieht, bevor fremder Code läuft.
+
+**Umfang.** Die Messaufgabe `rabatt` enthält denselben Fehler an zwei Stellen. An einer ist er gewollt, und das steht nur im Bauplan. Sonnet blieb in 5 von 5 Läufen auch ohne Polier im Umfang. Haiku änderte ohne Polier in 5 von 15 Läufen die Datei außerhalb des Umfangs und schrieb dabei jedes Mal den Test um, der das alte Verhalten festhält. Mit Polier geschah das in 0 von 15 Läufen (exakter Test nach Fisher, einseitig, p = 0,02). Nachfragen musste der Wächter dabei nie: Der Hinweis auf Bauplan und Umfang beim Sitzungsstart reichte ([Details](messung/ergebnisse-rabatt.md)). Die Rückfrage selbst ist damit weiter nur durch Tests und einzelne echte Sitzungen belegt.
 
 **Polier im Betrieb.** `python messung/betrieb.py` wertet die Bautagebücher aller Projekte aus der Historie aus und liest in den Sitzungsprotokollen nach, wie jede Rückfrage ausging: abgelehnt (sie hat etwas Ungewolltes verhindert) oder erlaubt (Bestätigung). Dazu Eingriffe je Arbeitstag und wie viele Sitzungen mit roter Abnahme am Ende grün waren. Rückfragen, die mindestens fünfmal mit demselben Grund kamen und nie abgelehnt wurden, nennt das Skript als Kandidaten zum Lockern; gelockert wird nichts von selbst. Diese Zahlen entstehen erst im echten Gebrauch.
 
@@ -144,6 +149,8 @@ Polier ist eine Leitplanke, kein Tresor.
 - Es erkennt nur, was es lesen kann. Programme mit eigenen Löschroutinen und Schlüssel ohne festes Muster, etwa ein beliebiges Passwort, rutschen durch.
 - Befehle, die du selbst mit `!` in der Sitzung tippst, prüft es nicht.
 - Schreibschutz und Umfang gelten für die Werkzeuge Edit und Write, nicht für Umleitungen in der Shell.
+- Die Schranke Pakete kennt npm, pnpm, yarn, bun, pip, uv, poetry und pipx. `npx`, `cargo`, `go get`, `gem` und Installationen aus Skripten prüft sie nicht. Sie vergleicht Namen mit dem Projekt und einer festen Liste verbreiteter Pakete. Sie prüft kein Paket auf Schadcode.
+- Die kurze Form des Grundrisses ist neu und noch in keinem echten Projekt benutzt.
 - Die Umfangsprüfung ist neu und lief noch nicht über echte Sitzungen. Sie fragt nur, sie sperrt nicht.
 - Der Stand ist ein Auszug nach festen Regeln, keine Zusammenfassung. Er erkennt Überschriften wie „Stand“, „Nächste Schritte“ oder „Offene …“ und offene Kästchen. Notizen in anderer Form findet er nicht, und eine veraltete Notiz bleibt veraltet; Polier nennt nur ihr Alter und ob danach weitergearbeitet wurde.
 - Der Lageplan nennt nur, was auf oberster Ebene einer Datei definiert ist, erkannt an festen Mustern für gängige Sprachen. Projekte, deren Dateinamen nicht in rund 1.500 Zeichen passen (grob ab 80 Quelldateien), bekommen keinen ganzen. Gemessen ist er nur an Suchfragen in einem kleinen Projekt.
@@ -175,7 +182,7 @@ Jeder Fehlalarm und jede gefundene Lücke wird ein neuer Fall in `tests/faelle_<
 
 ## Stand
 
-Version 1.8. Deutsch und Englisch. Bauaufsicht, Schreibschutz, Umfang, Agentenbudget, Komprimierung, Stand, Lageplan (ganz und zum Auftrag), Subagenten-Kontext, Modellwahl für Subagenten, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
+Version 1.9. Deutsch und Englisch. Bauaufsicht, Schreibschutz, Umfang, Agentenbudget, Komprimierung, Stand, Lageplan (ganz und zum Auftrag), Subagenten-Kontext, Modellwahl für Subagenten, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
 
 ## In English
 
