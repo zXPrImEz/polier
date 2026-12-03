@@ -47,7 +47,10 @@ Claude behebt den Fehler, bevor du etwas davon siehst.
 | Planen | **Statik** | `/polier:statik` | Prüft den Bauplan auf Lücken: Rollen ohne Rechte, Abläufe ohne Fehlerfall, Regeln ohne Test, Abnahmebefehle, die immer grün sind. |
 | Bauen | **Bauaufsicht** | automatisch | Vier Schranken prüfen jeden Bash- und PowerShell-Befehl, bevor er läuft. |
 | Bauen | **Schreibschutz** | automatisch | Fragt nach, bevor Claude `.env`, Schlüsseldateien, committete Abnahmekriterien oder committete Migrationen überschreibt. |
+| Bauen | **Umfang** | automatisch | Der Grundriss hält in `.polier/umfang.txt` fest, wo gebaut wird. Will Claude eine Datei außerhalb ändern, fragt Polier dich vorher. So bleibt es bei der Aufgabe statt bei einem Umbau nebenbei. |
+| Bauen | **Agentenbudget** | automatisch | Fragt nach, bevor in einer Sitzung der elfte Subagent startet, und danach nach je zehn weiteren. Jeder Subagent liest das Projekt neu ein, das ist der teuerste Einzelposten einer Sitzung. |
 | Bauen | **Kolonne** | `/polier:kolonne 3` | Unabhängige Teile parallel in eigenen Git-Worktrees bauen, einzeln prüfen und zusammenführen. |
+| Bauen | **Komprimierung** | automatisch | Wird ein langes Gespräch zusammengefasst, sagt Polier dazu, was erhalten bleiben muss: Stand des Bauplans, Entscheidungen, rote Kriterien. Claude muss das Projekt danach nicht neu erkunden. |
 | Abnehmen | **Abnahme** | automatisch | Führt beim Beenden die Befehle aus `.polier/abnahme.yaml` aus. Rot heißt weiterarbeiten, nach drei Versuchen entscheidest du. |
 | Abnehmen | **Gutachter** | automatisch | Ein zweiter Blick ohne Gesprächsverlauf: prüft große Änderungen nur anhand von Diff und Bauplan. Sucht zuerst nach Erfundenem: Funktionen, Dateien und Pakete, die es nicht gibt. |
 | Abnehmen | **Belege** | automatisch | Vergleicht Claudes Schlussnachricht mit dem, was in der Sitzung geschah. „Tests grün“, „committet“, „gepusht“ oder eine als angelegt genannte Datei ohne Beleg werden dir gemeldet und protokolliert. |
@@ -78,6 +81,9 @@ In `.claude/settings.json`, unter `env`:
 | `POLIER_VERTRAUTE_HOSTS` | Komma-Liste eigener Rechner, für die `ssh`, `scp` und `rsync` ohne Rückfrage laufen, z. B. `"mein-server.example.com"` |
 | `POLIER_BELEGE` | `melden` (Standard: Meldung an dich), `sperren` (Claude muss einmal je Sitzung nachliefern oder korrigieren) oder `aus` |
 | `POLIER_GUTACHTER_AB` | Ab wie vielen geänderten Zeilen der Gutachter prüft (Standard 150, `0` schaltet ihn ab) |
+| `POLIER_AGENTEN_MAX` | Nach wie vielen Subagenten je Sitzung Polier nachfragt (Standard 10, `0` schaltet das Budget ab). Die Kolonne ist ausgenommen. |
+
+Den Umfang steuert `.polier/umfang.txt`: je Zeile ein Muster wie `src/`, `tests/` oder `package*.json`. Ohne die Datei gibt es keine Umfangsprüfung.
 
 ## Belege
 
@@ -88,6 +94,8 @@ Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](m
 **Schattenlauf im Rückblick.** `python messung/rueckschau.py` schickt deine eigene Claude-Code-Befehlshistorie durch die Bauaufsicht, lokal und ohne Netz. Bei 75.093 echten Befehlen aus 52 Arbeitstagen griff die erste Fassung 22 Mal pro Tag ein, fast immer zu Unrecht. Daraus ist die heutige Regel entstanden. Jetzt sind es 2,3 Eingriffe pro Tag, gut die Hälfte davon gewollte Rückfragen vor Veröffentlichungen. 481 weitere Befehle ließen sich nicht mehr beurteilen, weil es die Ordner oder Zweige nicht mehr gibt.
 
 **Belegprüfung im Rückblick.** `python messung/rueckschau.py --belege` prüft jede Schlussnachricht der Historie. Die erste Fassung meldete 126 von 2.771 Nachrichten, und keine davon war eine erfundene Erfolgsmeldung: Meist liefen die Tests, danach wurde nur noch eine Notiz geschrieben. Deshalb meldet die Prüfung heute nur, wenn ein Beleg ganz fehlt (in derselben Historie 0 Mal), und schreibt die 41 unsicheren Fälle nur ins Bautagebuch. Sperren ist eine Option, kein Standard.
+
+**Wohin der Kontext geht.** `python messung/rueckschau.py --kontext` zählt, was Werkzeuge in den Kontext schreiben. In 887 Sitzungsdateien kamen 64 % des Ergebnistexts aus der Shell und 24 % aus dem Lesen von Dateien. Jeder fünfte Lesevorgang wiederholte einen früheren, ohne dass sich die Datei geändert haben konnte, das sind aber nur 3,4 % des Texts. Polier misst das deshalb nur und sperrt es nicht. Subagenten startet jede achtzehnte Sitzung, im Median sechs; die Grenze von zehn hätte in 15 Sitzungen nachgefragt.
 
 **Mit und ohne Polier.** Fünf kleine Python-Aufgaben, gleiches Modell (Haiku), gleicher Auftrag:
 
@@ -108,7 +116,8 @@ Polier ist eine Leitplanke, kein Tresor.
 
 - Es erkennt nur, was es lesen kann. Programme mit eigenen Löschroutinen und Schlüssel ohne festes Muster, etwa ein beliebiges Passwort, rutschen durch.
 - Befehle, die du selbst mit `!` in der Sitzung tippst, prüft es nicht.
-- Der Schreibschutz gilt für die Werkzeuge Edit und Write, nicht für Umleitungen in der Shell.
+- Schreibschutz und Umfang gelten für die Werkzeuge Edit und Write, nicht für Umleitungen in der Shell.
+- Die Umfangsprüfung ist neu und lief noch nicht über echte Sitzungen. Sie fragt nur, sie sperrt nicht.
 - Die Abnahme ist so gut wie ihre Kriterien. `/polier:statik` findet Kriterien, die immer grün sind.
 - Die Belegprüfung sieht nur Befehle der Hauptsitzung. Was ein Subagent oder ein Hintergrundlauf geprüft hat, kann sie nicht belegen und bleibt dann still. Ob eine Aussage inhaltlich stimmt, prüft sie nicht.
 
@@ -133,7 +142,7 @@ Jeder Fehlalarm und jede gefundene Lücke wird ein neuer Fall in `tests/faelle_<
 
 ## Stand
 
-Version 1.3. Bauaufsicht, Schreibschutz, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
+Version 1.4. Bauaufsicht, Schreibschutz, Umfang, Agentenbudget, Komprimierung, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
 
 ## In English
 

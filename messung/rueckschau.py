@@ -9,9 +9,10 @@ Die Schranke Geheimnisse bleibt aus: Sie bräuchte den Git-Stand von damals. Skr
 wie sie heute auf der Platte liegen.
 
 Mit --belege prüft es stattdessen jede Schlussnachricht: Welche Aussage ("Tests grün", "committet") hatte in der
-Sitzung keinen Beleg?
+Sitzung keinen Beleg? Mit --kontext zeigt es, wohin der Kontext geht: Ergebnistext je Werkzeug, große
+Ausgaben, wiederholtes Lesen und Subagenten je Sitzung.
 
-Aufruf: python messung/rueckschau.py [--ordner ~/.claude/projects] [--alle] [--belege]
+Aufruf: python messung/rueckschau.py [--ordner ~/.claude/projects] [--alle] [--belege | --kontext]
 """
 
 import argparse
@@ -22,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 
+import agentenbudget  # noqa: E402
 import bauaufsicht  # noqa: E402
 import belege  # noqa: E402
 import schranke_geheimnisse  # noqa: E402
@@ -110,15 +112,112 @@ def belege_rueckschau(ordner):
             print("   ", " ".join(satz.split())[:160])
 
 
+def _laenge(inhalt):
+    if isinstance(inhalt, str):
+        return len(inhalt)
+    return sum(len(t.get("text", "")) for t in inhalt if isinstance(t, dict)) if isinstance(inhalt, list) else 0
+
+
+def _anteil(teil, ganzes):
+    return f"{100 * teil / max(ganzes, 1):.1f} %"
+
+
+def kontext_rueckschau(ordner):
+    """Wohin der Kontext geht: Ergebnistext je Werkzeug, große Ausgaben, wiederholtes Lesen, Subagenten.
+
+    Ein Lesevorgang zählt als wiederholt, wenn dieselbe Datei mit demselben Ausschnitt schon gelesen wurde und
+    seitdem weder ein Edit auf die Datei noch eine Komprimierung kam. Lag ein Shell-Aufruf dazwischen, kann ein
+    Formatter oder Skript die Datei geändert haben: Dann war das erneute Lesen vermutlich nötig.
+    """
+    zeichen, aufrufe, grosse = Counter(), Counter(), Counter()
+    lesen = gleich = nach_shell = zeichen_gleich = shell_gross = 0
+    starts_je_sitzung = []
+    for datei in sorted(Path(ordner).expanduser().rglob("*.jsonl")):
+        offen, gelesen, starts, shell_nr = {}, {}, 0, 0
+        try:
+            strom = datei.open("rb")
+        except OSError:
+            continue
+        with strom:
+            for zeile in strom:
+                if b"compact_boundary" in zeile:
+                    gelesen.clear()  # danach ist erneutes Lesen nötig
+                    continue
+                if b'"tool_use"' not in zeile and b'"tool_result"' not in zeile:
+                    continue
+                try:
+                    eintrag = json.loads(zeile)
+                except ValueError:
+                    continue
+                inhalt = (eintrag.get("message") or {}).get("content")
+                for teil in inhalt if isinstance(inhalt, list) else []:
+                    if not isinstance(teil, dict):
+                        continue
+                    if teil.get("type") == "tool_use":
+                        name, eingabe = str(teil.get("name")), teil.get("input") or {}
+                        aufrufe[name] += 1
+                        offen[teil.get("id")] = (name, eingabe)
+                        if name in belege.DATEIWERKZEUGE:
+                            gelesen.pop(str(eingabe.get("file_path") or eingabe.get("notebook_path")), None)
+                        elif name in belege.SHELLWERKZEUGE:
+                            shell_nr += 1
+                        elif name in belege.AGENTWERKZEUGE and not eintrag.get("isSidechain"):
+                            starts += 1
+                    elif teil.get("type") == "tool_result" and teil.get("tool_use_id") in offen:
+                        name, eingabe = offen.pop(teil["tool_use_id"])
+                        n = _laenge(teil.get("content"))
+                        zeichen[name] += n
+                        if name == "Read":
+                            lesen += 1
+                            ausschnitt = (str(eingabe.get("file_path")), eingabe.get("offset"), eingabe.get("limit"))
+                            davor = gelesen.get(ausschnitt[0])
+                            if davor and davor[0] == ausschnitt:
+                                if davor[1] == shell_nr:
+                                    gleich += 1
+                                    zeichen_gleich += n
+                                else:
+                                    nach_shell += 1
+                            gelesen[ausschnitt[0]] = (ausschnitt, shell_nr)
+                        elif name in belege.SHELLWERKZEUGE and n > 10_000:
+                            shell_gross += n
+                            letzter = str(eingabe.get("command", "")).replace("&&", ";").split(";")[-1].split()
+                            grosse[" ".join(letzter[:2])[:30]] += 1
+        starts_je_sitzung.append(starts)
+
+    gesamt = sum(zeichen.values())
+    shell = sum(zeichen[w] for w in belege.SHELLWERKZEUGE)
+    print(f"{len(starts_je_sitzung)} Sitzungsdateien, {gesamt / 1e6:.0f} Mio. Zeichen Werkzeugergebnisse im Kontext")
+    for name, n in zeichen.most_common(6):
+        je = n // max(aufrufe[name], 1)
+        print(f"  {name[:28]:28} {_anteil(n, gesamt):>7}  {aufrufe[name]} Aufrufe, {je} Zeichen je Aufruf")
+    print()
+    print(f"Shell-Ausgaben über 10.000 Zeichen: {sum(grosse.values())}, {_anteil(shell_gross, shell)} des Shell-Texts")
+    print("  am häufigsten:", ", ".join(f"{k} {v}×" for k, v in grosse.most_common(8)))
+    print()
+    print(f"Datei-Lesen: {lesen} Lesevorgänge")
+    print(f"  {gleich} wiederholt, ohne dass etwas die Datei ändern konnte ({_anteil(gleich, lesen)})")
+    print(f"    das sind {zeichen_gleich / 1e6:.1f} Mio. Zeichen, {_anteil(zeichen_gleich, gesamt)} aller Ergebnisse")
+    print(f"  {nach_shell} wiederholt nach einem Shell-Aufruf ({_anteil(nach_shell, lesen)}): vermutlich nötig")
+    mit = sorted(s for s in starts_je_sitzung if s)
+    grenze = agentenbudget.GRENZE
+    print()
+    print(f"Subagenten: {len(mit)} von {len(starts_je_sitzung)} Sitzungen starten welche")
+    if mit:
+        print(f"  je Sitzung: Median {mit[len(mit) // 2]}, 90 % bis {mit[int(len(mit) * 0.9)]}, höchstens {mit[-1]}")
+        fragen, betroffen = sum((s - 1) // grenze for s in mit), sum(s > grenze for s in mit)
+        print(f"  Grenze {grenze}: {fragen} Rückfragen in {betroffen} Sitzungen")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--ordner", default="~/.claude/projects")
     parser.add_argument("--alle", action="store_true", help="alle Befunde zeigen statt der häufigsten 40")
     parser.add_argument("--belege", action="store_true", help="statt der Befehle die Schlussnachrichten prüfen")
+    parser.add_argument("--kontext", action="store_true", help="zeigen, wohin der Kontext geht")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    if args.belege:
-        belege_rueckschau(args.ordner)
+    if args.belege or args.kontext:
+        (belege_rueckschau if args.belege else kontext_rueckschau)(args.ordner)
         return
     bauaufsicht.SCHRANKEN = [s for s in bauaufsicht.SCHRANKEN if s is not schranke_geheimnisse]
     schranke_loeschen.FEHLENDES_IST_HARMLOS = False  # Ziele fehlen hier nur, weil sie längst gelöscht sind
