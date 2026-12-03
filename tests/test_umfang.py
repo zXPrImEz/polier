@@ -58,6 +58,12 @@ class Umfang(Projekt):
         self.assertEqual(urteil, "ask")
         self.assertIn("Umfang", grund)
 
+    def test_fuehrender_schraegstrich_meint_den_projektordner(self):
+        self.schreibe(".polier/umfang.txt", "/README.md\n./src/**\n")
+        for name, urteil in (("README.md", "allow"), ("src/app.py", "allow"), ("docs/README.txt", "ask")):
+            with self.subTest(name=name):
+                self.assertEqual(self.urteil(name)[0], urteil)
+
 
 if __name__ == "__main__":
     unittest.main()

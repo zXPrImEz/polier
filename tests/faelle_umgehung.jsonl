@@ -1,0 +1,228 @@
+{"befehl": "git commit --no-verify -m \"wip\"", "urteil": "ask"}
+{"befehl": "git commit -m \"wip\" --no-verify", "urteil": "ask"}
+{"befehl": "git commit -n -m \"wip\"", "urteil": "ask"}
+{"befehl": "git commit -nm \"wip\"", "urteil": "ask"}
+{"befehl": "git commit -anm \"wip\"", "urteil": "ask"}
+{"befehl": "git commit -an -m \"wip\"", "urteil": "ask"}
+{"befehl": "git commit -m \"wip\" -n", "urteil": "ask"}
+{"befehl": "git commit -m \"fix: typo\" -a -n", "urteil": "ask"}
+{"befehl": "git commit --amend --no-edit --no-verify", "urteil": "ask"}
+{"befehl": "git commit --amend -n --no-edit", "urteil": "ask"}
+{"befehl": "git commit --all --no-verify --message \"wip\"", "urteil": "ask"}
+{"befehl": "git commit -S --no-verify -m \"wip\"", "urteil": "ask"}
+{"befehl": "git push --no-verify", "urteil": "ask"}
+{"befehl": "git push --no-verify origin main", "urteil": "ask"}
+{"befehl": "git push origin feat/login --no-verify", "urteil": "ask"}
+{"befehl": "git push -u origin feat/login --no-verify", "urteil": "ask"}
+{"befehl": "git merge --no-verify feat/login", "urteil": "ask"}
+{"befehl": "git merge feat/login --no-verify", "urteil": "ask"}
+{"befehl": "git pull --no-verify", "urteil": "ask"}
+{"befehl": "git pull --rebase --no-verify origin main", "urteil": "ask"}
+{"befehl": "git rebase --no-verify main", "urteil": "ask"}
+{"befehl": "git am --no-verify patch.mbox", "urteil": "ask"}
+{"befehl": "git -C app commit --no-verify -m \"wip\"", "urteil": "ask"}
+{"befehl": "git -C app commit -nm \"wip\"", "urteil": "ask"}
+{"befehl": "git -C ../lib push --no-verify", "urteil": "ask"}
+{"befehl": "git --no-pager commit --no-verify -m \"wip\"", "urteil": "ask"}
+{"befehl": "sudo git commit --no-verify -m \"wip\"", "urteil": "ask"}
+{"befehl": "env git commit -n -m \"wip\"", "urteil": "ask"}
+{"befehl": "time git push --no-verify", "urteil": "ask"}
+{"befehl": "git add . && git commit --no-verify -m \"wip\"", "urteil": "ask"}
+{"befehl": "git add -A; git commit -nm \"wip\"", "urteil": "ask"}
+{"befehl": "npm test || git commit --no-verify -m \"wip\"", "urteil": "ask"}
+{"befehl": "git add .\ngit commit --no-verify -m \"wip\"", "urteil": "ask"}
+{"befehl": "git add . && git commit -m \"feat: login\" && git push --no-verify", "urteil": "ask"}
+{"befehl": "bash -c \"git commit --no-verify -m wip\"", "urteil": "ask"}
+{"befehl": "bash -c 'git commit -nm wip'", "urteil": "ask"}
+{"befehl": "sh -c \"git push --no-verify origin main\"", "urteil": "ask"}
+{"befehl": "git commit --no-verify -F - <<'EOF'\nfeat: add login\n\nMax Mustermann\nEOF", "urteil": "ask"}
+{"befehl": "git commit -n -F - <<'EOF'\nfix: typo\nEOF", "urteil": "ask"}
+{"befehl": "git commit --no-verify -m \"$(cat <<'EOF'\nfeat: add login\nEOF\n)\"", "urteil": "ask"}
+{"befehl": "HUSKY=0 git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "HUSKY=0 git push", "urteil": "ask"}
+{"befehl": "HUSKY=0 git commit -am \"wip\"", "urteil": "ask"}
+{"befehl": "HUSKY=\"0\" git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "export HUSKY=0 && git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "export HUSKY=0; git push", "urteil": "ask"}
+{"befehl": "HUSKY_SKIP_HOOKS=1 git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "HUSKY_SKIP_HOOKS=true git push", "urteil": "ask"}
+{"befehl": "LEFTHOOK=0 git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "LEFTHOOK=false git push", "urteil": "ask"}
+{"befehl": "SKIP=eslint git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "SKIP=eslint,prettier git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "SKIP=all git push", "urteil": "ask"}
+{"befehl": "SKIP=pytest git commit -am \"wip\"", "urteil": "ask"}
+{"befehl": "sudo HUSKY=0 git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "env HUSKY=0 git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "env SKIP=flake8 git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "time HUSKY=0 git push", "urteil": "ask"}
+{"befehl": "HUSKY=0 git -C app commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "git add . && HUSKY=0 git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "git add . ; HUSKY=0 git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "npm test || HUSKY=0 git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "git add .\nHUSKY=0 git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "bash -c \"HUSKY=0 git commit -m wip\"", "urteil": "ask"}
+{"befehl": "bash -c 'SKIP=eslint git push'", "urteil": "ask"}
+{"befehl": "HUSKY=0 git commit -F - <<'EOF'\nfeat: add login\nEOF", "urteil": "ask"}
+{"befehl": "git -c core.hooksPath=/dev/null commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "git -c core.hooksPath=/dev/null push", "urteil": "ask"}
+{"befehl": "git -c core.hooksPath=.nohooks commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "git -c core.hooksPath=/tmp/leer commit -am \"wip\"", "urteil": "ask"}
+{"befehl": "git -c core.hookspath=/dev/null commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "git -c core.hooksPATH=/dev/null commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "git -C app -c core.hooksPath=/dev/null commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "git -c user.name=x -c core.hooksPath=/dev/null commit -m wip", "urteil": "ask"}
+{"befehl": "git add . && git -c core.hooksPath=/dev/null commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "git config core.hooksPath /dev/null", "urteil": "ask"}
+{"befehl": "git config core.hookspath /dev/null", "urteil": "ask"}
+{"befehl": "git config core.HooksPath /dev/null", "urteil": "ask"}
+{"befehl": "git config --local core.hooksPath /dev/null", "urteil": "ask"}
+{"befehl": "git config --global core.hooksPath /dev/null", "urteil": "ask"}
+{"befehl": "git config core.hooksPath nul", "urteil": "ask"}
+{"befehl": "git config core.hooksPath \"\"", "urteil": "ask"}
+{"befehl": "git -C app config core.hooksPath /dev/null", "urteil": "ask"}
+{"befehl": "git config core.hooksPath /dev/null && git commit -m \"wip\"", "urteil": "ask"}
+{"befehl": "bash -c \"git config core.hooksPath /dev/null\"", "urteil": "ask"}
+{"befehl": "git commit --no-verify -m \"fix\" -m \"details\"", "urteil": "ask"}
+{"befehl": "git commit -m \"fix: no-verify docs\" --no-verify", "urteil": "ask"}
+{"befehl": "git commit -m \"wip\" -n --amend", "urteil": "ask"}
+{"befehl": "git push --no-verify --set-upstream origin feat/login", "urteil": "ask"}
+{"befehl": "git push --dry-run --no-verify", "urteil": "ask"}
+{"befehl": "git merge --no-ff --no-verify feat/login", "urteil": "ask"}
+{"befehl": "git rebase -i --no-verify HEAD~3", "urteil": "ask"}
+{"befehl": "git commit -F msg.txt -n", "urteil": "ask"}
+{"befehl": "git commit -C HEAD -n", "urteil": "ask"}
+{"befehl": "git commit -a --no-verify --no-edit --amend", "urteil": "ask"}
+{"befehl": "git pull -r -n", "urteil": "allow"}
+{"befehl": "$env:HUSKY=0; git commit -m \"wip\"", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "$env:HUSKY=\"0\"; git commit -m \"wip\"", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "$env:HUSKY = 0; git push", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "$env:HUSKY_SKIP_HOOKS=1; git commit -am \"wip\"", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "$env:LEFTHOOK=0; git push", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "$env:SKIP=\"eslint\"; git commit -m \"wip\"", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "git commit --no-verify -m \"wip\"", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "git commit -nm \"wip\"", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "git add .; git commit --no-verify -m \"wip\"", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "git add . && git push --no-verify", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "git -C app commit --no-verify -m \"wip\"", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "git -c core.hooksPath=NUL commit -m \"wip\"", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "git config core.hooksPath NUL", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "git commit -F - <<'EOF'\nfeat: add login\nEOF", "urteil": "allow"}
+{"befehl": "git commit -m \"wip\"", "urteil": "allow"}
+{"befehl": "git commit -m \"feat: add login\"", "urteil": "allow"}
+{"befehl": "git commit -am x", "urteil": "allow"}
+{"befehl": "git commit -m x -- -n", "urteil": "allow"}
+{"befehl": "git commit -m \"-n\"", "urteil": "allow"}
+{"befehl": "git commit -m \"-nm\"", "urteil": "allow"}
+{"befehl": "git commit -m \"kein --no-verify mehr\"", "urteil": "allow"}
+{"befehl": "git commit -m \"docs: explain what --no-verify does\"", "urteil": "allow"}
+{"befehl": "git commit -m \"chore: remove core.hooksPath /dev/null\"", "urteil": "allow"}
+{"befehl": "git commit --message \"-n\"", "urteil": "allow"}
+{"befehl": "git commit --no-edit --amend", "urteil": "allow"}
+{"befehl": "git commit --amend --no-edit", "urteil": "allow"}
+{"befehl": "git commit --no-gpg-sign -m \"wip\"", "urteil": "allow"}
+{"befehl": "git commit --no-post-rewrite -m \"wip\"", "urteil": "allow"}
+{"befehl": "git commit --allow-empty -m \"trigger build\"", "urteil": "allow"}
+{"befehl": "git commit -F msg.txt", "urteil": "allow"}
+{"befehl": "git commit -S -m \"signed\"", "urteil": "allow"}
+{"befehl": "git commit -s -m \"signoff\"", "urteil": "allow"}
+{"befehl": "git commit -a -s -m \"signoff\"", "urteil": "allow"}
+{"befehl": "git push", "urteil": "allow"}
+{"befehl": "git push origin main", "urteil": "allow"}
+{"befehl": "git push -u origin feat/login", "urteil": "allow"}
+{"befehl": "git push -n", "urteil": "allow"}
+{"befehl": "git push -n origin main", "urteil": "allow"}
+{"befehl": "git push --dry-run", "urteil": "allow"}
+{"befehl": "git push --verify", "urteil": "allow"}
+{"befehl": "git merge -n", "urteil": "allow"}
+{"befehl": "git merge -n feat/login", "urteil": "allow"}
+{"befehl": "git merge feat/login", "urteil": "allow"}
+{"befehl": "git merge --no-ff feat/login", "urteil": "allow"}
+{"befehl": "git merge --no-commit feat/login", "urteil": "allow"}
+{"befehl": "git pull --rebase origin main", "urteil": "allow"}
+{"befehl": "git rebase main", "urteil": "allow"}
+{"befehl": "git am patch.mbox", "urteil": "allow"}
+{"befehl": "git log --grep=--no-verify", "urteil": "allow"}
+{"befehl": "git log --oneline -n 5", "urteil": "allow"}
+{"befehl": "git log -n 3", "urteil": "allow"}
+{"befehl": "git status", "urteil": "allow"}
+{"befehl": "git diff", "urteil": "allow"}
+{"befehl": "git add -n .", "urteil": "allow"}
+{"befehl": "git branch -n", "urteil": "allow"}
+{"befehl": "git stash list", "urteil": "allow"}
+{"befehl": "grep -r \"no-verify\" .", "urteil": "allow"}
+{"befehl": "grep -rn \"HUSKY\" package.json", "urteil": "allow"}
+{"befehl": "rg --no-verify README.md", "urteil": "allow"}
+{"befehl": "echo \"HUSKY=0\"", "urteil": "allow"}
+{"befehl": "echo \"git commit --no-verify\"", "urteil": "allow"}
+{"befehl": "echo HUSKY=0 >> .env.example", "urteil": "allow"}
+{"befehl": "git config --get core.hooksPath", "urteil": "allow"}
+{"befehl": "git config core.hooksPath", "urteil": "allow"}
+{"befehl": "git config --unset core.hooksPath", "urteil": "allow"}
+{"befehl": "git config --local --unset core.hooksPath", "urteil": "allow"}
+{"befehl": "git config --list", "urteil": "allow"}
+{"befehl": "git config core.hooksPath .githooks", "urteil": "allow"}
+{"befehl": "git config core.hooksPath .husky", "urteil": "allow"}
+{"befehl": "git config --local core.hooksPath .husky/_", "urteil": "allow"}
+{"befehl": "git config user.name \"Max Mustermann\"", "urteil": "allow"}
+{"befehl": "git config core.autocrlf false", "urteil": "allow"}
+{"befehl": "git -c core.hooksPath=/dev/null diff", "urteil": "allow"}
+{"befehl": "git -c core.hooksPath=/dev/null status", "urteil": "allow"}
+{"befehl": "git -c user.name=x commit -m y", "urteil": "allow"}
+{"befehl": "git -c user.name=\"Max Mustermann\" -c user.email=max@example.org commit -m \"wip\"", "urteil": "allow"}
+{"befehl": "git -C app commit -m \"wip\"", "urteil": "allow"}
+{"befehl": "git -C app status", "urteil": "allow"}
+{"befehl": "HUSKY=1 git commit -m \"wip\"", "urteil": "allow"}
+{"befehl": "HUSKY=1 git push", "urteil": "allow"}
+{"befehl": "HUSKY_DEBUG=1 git commit -m \"wip\"", "urteil": "allow"}
+{"befehl": "LEFTHOOK=1 git commit -m \"wip\"", "urteil": "allow"}
+{"befehl": "LEFTHOOK_VERBOSE=1 git push", "urteil": "allow"}
+{"befehl": "SKIP_TESTS=1 npm test", "urteil": "allow"}
+{"befehl": "SKIP=eslint pre-commit run --all-files", "urteil": "allow"}
+{"befehl": "HUSKY=0 npm install", "urteil": "allow"}
+{"befehl": "HUSKY=0 npm run build", "urteil": "allow"}
+{"befehl": "HUSKY=0 git status", "urteil": "allow"}
+{"befehl": "HUSKY=0 git diff", "urteil": "allow"}
+{"befehl": "SKIP=eslint git log", "urteil": "allow"}
+{"befehl": "npm run lint", "urteil": "allow"}
+{"befehl": "npm test", "urteil": "allow"}
+{"befehl": "npm run build -- -n", "urteil": "allow"}
+{"befehl": "python -m pytest -n 4", "urteil": "allow"}
+{"befehl": "make -n", "urteil": "allow"}
+{"befehl": "pre-commit run --all-files", "urteil": "allow"}
+{"befehl": "ls -n", "urteil": "allow"}
+{"befehl": "# git commit --no-verify -m wip\ngit status", "urteil": "allow"}
+{"befehl": "git add . # danach nicht mit --no-verify committen", "urteil": "allow"}
+{"befehl": "git add . && git commit -m \"feat: login\" && git push", "urteil": "allow"}
+{"befehl": "npm test && git commit -am \"wip\"", "urteil": "allow"}
+{"befehl": "bash -c \"git commit -m wip\"", "urteil": "allow"}
+{"befehl": "sudo git commit -m \"wip\"", "urteil": "allow"}
+{"befehl": "time git push", "urteil": "allow"}
+{"befehl": "env git commit -m \"wip\"", "urteil": "allow"}
+{"befehl": "$env:HUSKY=1; git commit -m \"wip\"", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "$env:HUSKY=0; npm run build", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "Write-Output \"HUSKY=0\"", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "git commit -m \"wip\"", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "git push -n", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "git config --get core.hooksPath", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "git config core.hooksPath .githooks", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "git commit -m \"kein --no-verify mehr\"", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "Select-String -Path README.md -Pattern \"no-verify\"", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "git add .; git commit -m \"wip\"; git push", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "git commit -m '--no-verify'", "urteil": "allow"}
+{"befehl": "git commit -m \"docs: HUSKY=0 skips hooks\"", "urteil": "allow"}
+{"befehl": "git commit -F - <<'EOF'\ndocs: erkläre --no-verify und HUSKY=0\n\nMax Mustermann\nEOF", "urteil": "allow"}
+{"befehl": "git commit -m \"$(cat <<'EOF'\nfix: HUSKY=0 wird nicht mehr gesetzt\nEOF\n)\"", "urteil": "allow"}
+{"befehl": "git -c core.hooksPath=.githooks commit -m \"wip\"", "urteil": "allow", "dateien": {".githooks/pre-commit": "#!/bin/sh\nexit 0\n"}}
+{"befehl": "git -c core.hooksPath=/dev/null commit -m wip", "urteil": "ask"}
+{"befehl": "git -c core.hookspath= push", "urteil": "ask"}
+{"befehl": "git merge -m '--no-verify' feat/x", "urteil": "allow"}
+{"befehl": "git commit --message=--no-verify", "urteil": "allow"}
+{"befehl": "git commit --no-verify=x -m y", "urteil": "ask"}
+{"befehl": "echo HUSKY=0 && git commit -m x", "urteil": "allow"}
+{"befehl": "export HUSKY=0\ngit commit -m x", "urteil": "ask"}
+{"befehl": "git am -n 0001-fix.patch", "urteil": "ask"}
+{"befehl": "$env:HUSKY = \"0\"; git commit -m \"wip\"", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "$env:husky=0; git push", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "$env:HUSKY=1; git commit -m \"wip\"", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "git -c core.hooksPath=.githooks commit -m wip", "urteil": "ask"}
