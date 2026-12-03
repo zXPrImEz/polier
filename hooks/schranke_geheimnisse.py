@@ -72,7 +72,7 @@ def _lies(pfad):
     return "" if b"\0" in daten else daten.decode("utf-8", "replace")
 
 
-def _scanne(cwd, getrackt, neue_dateien):
+def _scanne(cwd, getrackt, neue_dateien, erzwungen=()):
     """Sucht in allem, was der Commit mitnehmen würde, nach Schlüsseln."""
     namen = _git(cwd, "diff", "--cached", "--name-only", "-z").split("\0")
     zeilen = list(_neue_zeilen(_git(cwd, "diff", "--cached", "-U0", "--no-color", "--no-ext-diff")))
@@ -84,6 +84,9 @@ def _scanne(cwd, getrackt, neue_dateien):
             if name:
                 namen.append(name)
                 zeilen += [(name, z) for z in _lies(os.path.join(cwd, name)).splitlines()]
+    for name in erzwungen:  # git add -f nimmt auch Dateien mit, die Git sonst ignoriert
+        namen.append(name)
+        zeilen += [(name, z) for z in _lies(os.path.join(cwd, name)).splitlines()]
     for name in namen:
         art = name and heikle_datei(name)
         if art:
@@ -96,16 +99,20 @@ def _scanne(cwd, getrackt, neue_dateien):
 
 
 def pruefe_alle(teile, kontext):
-    add_gesehen = False
+    add_gesehen, erzwungen = False, []
     for t in teile:
         if t.prog != "git" or not t.woerter:
             continue
         sub, rest, cwd = git_unterbefehl(t.woerter, t.cwd)
-        if sub == "add":
+        if sub in ("add", "stage"):
             add_gesehen = True
+            if "--force" in rest or any(re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", a) for a in rest):
+                erzwungen += [a for a in rest if not a.startswith("-")]
         elif sub == "commit":
             alles = "--all" in rest or any(re.fullmatch(r"-[a-zA-Z]*a[a-zA-Z]*", a) for a in rest)
-            grund = _scanne(cwd, add_gesehen or alles, add_gesehen)
+            # git commit -m x app.py nimmt den Stand der genannten Dateien, auch ohne git add
+            pfade = any(not a.startswith("-") and os.path.lexists(os.path.join(cwd, a)) for a in rest)
+            grund = _scanne(cwd, add_gesehen or alles or pfade, add_gesehen, erzwungen)
             if grund:
                 return grund
     return None

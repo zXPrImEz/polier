@@ -44,7 +44,9 @@ MIT_WERT = {
         "--package --directory --project".split()
     ),
 }
-KEIN_REGISTRY_NAME = ("git+", "file:", "link:", "workspace:", "github:", "npm:", "jsr:")
+KEIN_REGISTRY_NAME = ("git+", "file:", "link:", "workspace:", "github:", "jsr:")
+# "alias@npm:paket" und "npm:paket" laden das Paket hinter npm:, nicht den Aliasnamen
+NPM_ALIAS = re.compile(r"^(?:(?:@[^/@\s]+/)?[^@\s]+@)?npm:")
 # So sehen Namen in der Registry aus. Was nicht passt, kann dort kein Paket sein.
 GUELTIG = {
     "node": re.compile(r"(@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*"),
@@ -214,7 +216,8 @@ def pruefe_teil(teil):
     art, args, weltweit = _art(p, ohne_umleitungen(w[1:]))
     if not art or trockenlauf(args):
         return None
-    namen = list(dict.fromkeys(_name(a, art) for a in _angaben(args, art, p) if _aus_registry(a)))
+    angaben = [NPM_ALIAS.sub("", a) if art == "node" else a for a in _angaben(args, art, p)]
+    namen = list(dict.fromkeys(_name(a, art) for a in angaben if _aus_registry(a)))
     offen = next((n for n in namen if "$" in n or "`" in n), None)
     if offen:
         return _t(

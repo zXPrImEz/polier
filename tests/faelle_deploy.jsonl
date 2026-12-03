@@ -145,3 +145,47 @@
 {"befehl": "kubectl apply -f deploy.yaml --dry-run=client", "urteil": "allow"}
 {"befehl": "npm publish --dry-run=false", "urteil": "ask"}
 {"befehl": "terraform apply --dry-run=false", "urteil": "ask"}
+{"befehl": "aws s3 sync dist s3://bucket --delete", "urteil": "ask"}
+{"befehl": "aws s3 cp dist s3://b/ --recursive", "urteil": "ask"}
+{"befehl": "aws s3 cp --recursive dist s3://b/", "urteil": "ask"}
+{"befehl": "aws s3 rm s3://b/x --recursive", "urteil": "ask"}
+{"befehl": "aws s3 rb s3://b --force", "urteil": "ask"}
+{"befehl": "aws s3 mv s3://b/x .", "urteil": "ask"}
+{"befehl": "aws s3 cp s3://a/x s3://b/x", "urteil": "ask"}
+{"befehl": "aws s3 ls s3://b --recursive", "urteil": "allow"}
+{"befehl": "aws s3 cp s3://b/x ./lokal --recursive", "urteil": "allow"}
+{"befehl": "aws s3 sync s3://b ./lokal", "urteil": "allow"}
+{"befehl": "aws s3 sync s3://b ./lokal --delete", "urteil": "allow"}
+{"befehl": "aws s3 presign s3://b/x", "urteil": "allow"}
+{"befehl": "rsync -av dist/ host:/srv/app --delete", "urteil": "ask"}
+{"befehl": "rsync -av dist/ host:/srv/app --exclude node_modules", "urteil": "ask"}
+{"befehl": "scp -P 2222 app.zip host:/srv -o StrictHostKeyChecking=no", "urteil": "ask"}
+{"befehl": "rsync -av host:/srv/app ./kopie --delete", "urteil": "allow"}
+{"befehl": "rsync -av a/ b/ --delete", "urteil": "allow"}
+{"befehl": "scp host:/var/log/app.log . -P 22", "urteil": "allow"}
+{"befehl": "docker buildx build --push -t x .", "urteil": "ask"}
+{"befehl": "docker build --push -t x .", "urteil": "ask"}
+{"befehl": "docker buildx build -t x --output type=registry .", "urteil": "ask"}
+{"befehl": "docker buildx build -t x --load .", "urteil": "allow"}
+{"befehl": "docker build -t x .", "urteil": "allow"}
+{"befehl": "gh repo edit --visibility public", "urteil": "ask"}
+{"befehl": "gh repo edit --visibility=public", "urteil": "ask"}
+{"befehl": "gh repo create foo --public", "urteil": "ask"}
+{"befehl": "gh gist create --public notiz.md", "urteil": "ask"}
+{"befehl": "gh gist create -p notiz.md", "urteil": "ask"}
+{"befehl": "gh repo delete foo --yes", "urteil": "ask"}
+{"befehl": "gh release delete v1.0.0", "urteil": "ask"}
+{"befehl": "gh release delete-asset v1.0.0 app.zip", "urteil": "ask"}
+{"befehl": "gh api -X DELETE repos/o/r/hooks/1", "urteil": "ask"}
+{"befehl": "gh workflow run deploy.yml", "urteil": "ask"}
+{"befehl": "gh repo create foo --private", "urteil": "allow"}
+{"befehl": "gh repo edit --description x", "urteil": "allow"}
+{"befehl": "gh gist create notiz.md", "urteil": "allow"}
+{"befehl": "gh gist list", "urteil": "allow"}
+{"befehl": "gh repo view", "urteil": "allow"}
+{"befehl": "gh api repos/o/r", "urteil": "allow"}
+{"befehl": "gh workflow run ci.yml", "urteil": "allow"}
+{"befehl": "gh workflow list", "urteil": "allow"}
+{"befehl": "gh workflow run analyse.yml --ref main -f windows_release=v1.2.3", "urteil": "allow"}
+{"befehl": "gh api -X DELETE repos/o/r/git/refs/heads/fix/alter-zweig", "urteil": "allow"}
+{"befehl": "gh api -X DELETE repos/o/r/releases/1", "urteil": "ask"}

@@ -99,3 +99,11 @@
 {"befehl": "git add src && git commit -m x", "urteil": "deny", "git": "init", "dateien": {"src/k.ts": "export const k = '<<STRIPE>>'\n"}}
 {"befehl": "cd sub && git commit -m x", "urteil": "deny", "git": "gestaged", "dateien": {"sub/k.py": "K='<<GOOGLE>>'\n"}}
 {"befehl": "git commit -m x", "urteil": "allow", "git": "gestaged", "dateien": {"src/app.ts": "const task = 'task-runner-for-the-whole-team'\n"}}
+{"befehl": "git commit -m x app.py", "urteil": "deny", "git": "committet", "dateien": {"app.py": "KEY = ''\n"}, "aenderungen": {"app.py": "API_KEY = '<<OPENAI>>'\n"}}
+{"befehl": "git commit -m x -- app.py", "urteil": "deny", "git": "committet", "dateien": {"app.py": "KEY = ''\n"}, "aenderungen": {"app.py": "API_KEY = '<<OPENAI>>'\n"}}
+{"befehl": "git commit -m 'fix: text' README.md", "urteil": "allow", "git": "committet", "dateien": {"README.md": "a\n"}, "aenderungen": {"README.md": "b\n"}}
+{"befehl": "git stage -A && git commit -m x", "urteil": "deny", "git": "init", "dateien": {"config.py": "API_KEY = '<<OPENAI>>'\n"}}
+{"befehl": "git stage . && git commit -m x", "urteil": "allow", "git": "init", "dateien": {"config.py": "x = 1\n"}}
+{"befehl": "git add -f .env && git commit -m x", "urteil": "deny", "git": "committet", "dateien": {".gitignore": ".env\n"}, "aenderungen": {".env": "TOKEN=abc\n"}}
+{"befehl": "git add --force lokal.py && git commit -m x", "urteil": "deny", "git": "committet", "dateien": {".gitignore": "lokal.py\n"}, "aenderungen": {"lokal.py": "API_KEY = '<<OPENAI>>'\n"}}
+{"befehl": "git add -f build/info.txt && git commit -m x", "urteil": "allow", "git": "committet", "dateien": {".gitignore": "build/\n"}, "aenderungen": {"build/info.txt": "Version 3\n"}}

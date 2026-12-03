@@ -50,6 +50,8 @@ HEIKLE_WOERTER = re.compile(
     re.I,
 )
 PLATZHALTER = re.compile(r"[*?\[]")
+KLAMMERN = re.compile(r"^(.*?)\{([^{}]*,[^{}]*)\}(.*)$", re.S)  # a/{b,c} meint a/b und a/c
+ALLES = (".", ":/", "*")  # Pfadangaben, die bei git checkout und restore den ganzen Ordner meinen
 # Von Git ignoriert, aber nicht neu erzeugbar: lokale Daten und Geheimnisse
 DATEN = re.compile(
     r"(^|/)(\.env[^/]*|[^/]*\.(db|sqlite3?|dump|bak|key|pem)|\.?data|uploads?|storage|backups?|volumes?|secrets?)(/|$)",
@@ -131,6 +133,30 @@ def _bestehender_ordner(pfad):
     return pfad or None
 
 
+def _echte_schreibweise(pfad):
+    """pfad so geschrieben, wie er auf der Platte steht. Git vergleicht genau, Windows und macOS nicht:
+    Ohne das fände git status zu NOTIZEN nichts, und der Ordner notizen gälte als committet."""
+    kopf, name = os.path.split(pfad)
+    if not name or kopf == pfad:
+        return pfad
+    kopf = _echte_schreibweise(kopf)
+    try:
+        namen = os.listdir(kopf)
+    except OSError:
+        return os.path.join(kopf, name)
+    if name not in namen:
+        name = next((n for n in namen if n.lower() == name.lower()), name)
+    return os.path.join(kopf, name)
+
+
+def _entfalte(ziel):
+    """Löst Klammern der Shell auf: {notizen,build} -> notizen, build."""
+    m = KLAMMERN.match(ziel)
+    if not m:
+        return [ziel]
+    return [z for mitte in m.group(2).split(",") for z in _entfalte(m.group(1) + mitte + m.group(3))]
+
+
 def _katastrophe(pfad):
     p = _schluessel(pfad)
     heim = _schluessel(os.path.expanduser("~"))
@@ -171,8 +197,12 @@ def bewerte_ziel(ziel, teil):
     if any(_unter(_schluessel(pfad), w) for w in TEMP_WURZELN):
         return None
     vorhanden = os.path.lexists(pfad)
+    if not vorhanden and re.search(r"[(){}]", kern):
+        return unklar  # kein Pfad, sondern ein Ausdruck: {} von xargs, (Resolve-Path x), ('a'+'b')
     if not vorhanden and FEHLENDES_IST_HARMLOS:
         return None
+    if vorhanden:
+        pfad = _echte_schreibweise(pfad)
     if os.path.isdir(os.path.join(pfad, ".git")):
         return "deny", _t(
             f"{ziel} enthält ein Git-Repository samt Versionsgeschichte",
@@ -247,7 +277,7 @@ def _ziele(args):
         elif not a.startswith("-") and not re.fullmatch(r"/[a-zA-Z]", a):
             ziele.append(a)
         i += 1
-    return [z for ziel in ziele for z in ziel.split(",") if z]  # PowerShell: a, b
+    return [z for ziel in ziele for teil in _entfalte(ziel) for z in teil.split(",") if z]  # PowerShell: a, b
 
 
 def _loeschen(teil, args, name):
@@ -257,7 +287,7 @@ def _loeschen(teil, args, name):
             f"{name} löscht rekursiv, das Ziel kommt aus einer Pipeline und lässt sich nicht prüfen",
             f"{name} deletes recursively, the target comes from a pipeline and cannot be checked",
         )
-    befund = _schwerstes(bewerte_ziel(z, teil) for z in ziele)
+    befund = _schwerstes(bewerte_ziel(z, teil) for z in dict.fromkeys(ziele))  # jedes Ziel nur einmal
     return (
         (befund[0], _t(f"{name} löscht ganze Ordner: {befund[1]}", f"{name} deletes whole folders: {befund[1]}"))
         if befund
@@ -282,7 +312,12 @@ def _find(teil, args):
         return None
     namen = [args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-name", "-iname")]
     ordner = _bestehender_ordner(teil.cwd)
-    if namen and ordner and all(git(ordner, "check-ignore", "-q", "--", n.replace("*", "x"))[0] == 0 for n in namen):
+
+    def ignoriert(name):  # mit und ohne Schrägstrich: __pycache__/ in .gitignore meint nur Ordner
+        name = name.replace("*", "x")
+        return any(git(ordner, "check-ignore", "-q", "--", n)[0] == 0 for n in (name, name + "/"))
+
+    if namen and ordner and all(ignoriert(n) for n in namen):
         return None  # sucht nur nach Dateien, die Git ohnehin ignoriert, z. B. *.pyc
     return ("deny" if befund[0] == "deny" and not namen else "ask"), _t(
         f"find löscht Dateien in Massen: {befund[1]}", f"find deletes files in bulk: {befund[1]}"
@@ -298,13 +333,30 @@ def _zweig_enthalten(cwd, zweig):
     return False
 
 
-def _git_art(sub, rest, kurz):
+def _breite_pfade(rest, cwd):
+    """Pfadangaben, die mehr als eine einzelne Datei meinen: ., :/ oder ein Ordner. Einzelne Dateien zu
+    benennen ist der Ausweg, den die Schranke selbst nennt, und bleibt deshalb frei."""
+    pfade = rest[rest.index("--") + 1 :] if "--" in rest else [a for a in rest if not a.startswith("-")]
+    return [p for p in pfade if p in ALLES or os.path.isdir(os.path.join(cwd, p))]
+
+
+def _git_art(sub, rest, kurz, cwd):
     """Welche verlustträchtige Form eines git-Befehls vorliegt, sonst None."""
     erzwungen = "f" in kurz or "--force" in rest
     if sub == "reset" and "--hard" in rest:
         return "reset"
-    if sub in ("checkout", "restore") and "." in rest and "--staged" not in rest:
+    if sub in ("checkout", "switch") and "--" not in rest and (erzwungen or "--discard-changes" in rest):
+        return "reset"  # wirft wie reset --hard alle Änderungen weg
+    nur_index = "--staged" in rest and "--worktree" not in rest
+    if sub in ("checkout", "restore") and not nur_index and _breite_pfade(rest, cwd):
         return "verwerfen"
+    if sub == "rm" and erzwungen and "r" in kurz and _breite_pfade(rest, cwd):
+        return "verwerfen"
+    if sub == "push":
+        refs = [a for a in rest if not a.startswith("-")][1:]
+        loescht = "--delete" in rest or "d" in kurz
+        if any(re.fullmatch(r":?(refs/heads/)?(main|master)", r) and (loescht or r[0] == ":") for r in refs):
+            return "hauptzweig"
     if sub == "clean" and erzwungen and "n" not in kurz and "--dry-run" not in rest:
         return "clean"
     if sub == "push" and (erzwungen or any(a.startswith("+") for a in rest)):
@@ -319,8 +371,8 @@ def _git_art(sub, rest, kurz):
 def _git_befehl(teil):
     sub, rest, cwd = git_unterbefehl(teil.woerter, teil.cwd)
     kurz = kurzflags(rest)
-    art = _git_art(sub, rest, kurz)
     cwd = norm(cwd)
+    art = _git_art(sub, rest, kurz, cwd)
     if not art:
         return None
     if not os.path.isdir(cwd):
@@ -330,15 +382,26 @@ def _git_befehl(teil):
             f"git {sub}: der Ordner existiert nicht mehr und lässt sich nicht einschätzen",
             f"git {sub}: the folder no longer exists and cannot be assessed",
         )
-    if art == "reset" and git(cwd, "diff", "--quiet", "HEAD")[0] == 1:
+    if art == "hauptzweig":
         return _t(
-            "git reset --hard verwirft Änderungen, die noch nicht committet sind",
-            "git reset --hard discards changes that are not committed yet",
+            "git push löscht den Hauptzweig auf dem Server",
+            "git push deletes the main branch on the server",
         )
-    if art == "verwerfen" and git(cwd, "diff", "--quiet", "HEAD", "--", ".")[0] == 1:
+    if art == "reset" and git(cwd, "diff", "--quiet", "HEAD")[0] == 1:
+        wie = "reset --hard" if sub == "reset" else f"{sub} -f"
         return _t(
-            f"git {sub} . verwirft Änderungen, die noch nicht committet sind",
-            f"git {sub} . discards changes that are not committed yet",
+            f"git {wie} verwirft Änderungen, die noch nicht committet sind",
+            f"git {wie} discards changes that are not committed yet",
+        )
+    if art == "verwerfen":
+        pfade = _breite_pfade(rest, cwd)
+        ziele = ["." if p in ALLES else p for p in pfade]
+        if git(cwd, "diff", "--quiet", "HEAD", "--", *ziele)[0] != 1:
+            return None
+        was = " ".join(pfade)
+        return _t(
+            f"git {sub} {was} verwirft Änderungen, die noch nicht committet sind",
+            f"git {sub} {was} discards changes that are not committed yet",
         )
     if art == "clean" and "x" in kurz:
         return "ask", _t(
@@ -401,6 +464,12 @@ def pruefe_teil(teil):
     ohne = ohne_runner(w)
     if ohne and basis(ohne[0]) == "rimraf":
         return _loeschen(teil, ohne[1:], "rimraf")
+    # bash -n prüft nur die Syntax und führt nichts aus
+    if p in SHELLS and not teil.heredoc and all(re.fullmatch(r"-[a-mo-z]*", a) for a in args):
+        return "ask", _t(
+            f"{w[0]} führt Befehle aus, die erst über eine Pipeline ankommen und sich vorher nicht prüfen lassen",
+            f"{w[0]} runs commands that only arrive through a pipeline and cannot be checked beforehand",
+        )
     if p == "find":
         return _find(teil, args)
     if p == "git":

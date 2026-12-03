@@ -130,6 +130,19 @@ def pruefe_teil(teil):
         )
     if p == "dropdb":
         return _t("dropdb löscht eine Datenbank", "dropdb deletes a database")
+    if p in ("docker", "docker-compose", "podman") and (
+        ("down" in al and {"-v", "--volumes"} & set(al))
+        or ("system" in al and "prune" in al and "--volumes" in al)
+        or any(al[i : i + 2] in (["volume", "rm"], ["volume", "remove"], ["volume", "prune"]) for i in range(len(al)))
+    ):
+        # Volumes sind oft die Datenbank, aber nicht immer: ein Mensch entscheidet
+        return (
+            "ask",
+            _t(
+                f"{p} löscht Volumes, oft mit den Daten einer Datenbank",
+                f"{p} deletes volumes, often holding a database's data",
+            ),
+        )
     return None
 
 
@@ -162,4 +175,8 @@ def pruefe_alle(teile, kontext):
         for i, a in enumerate(w[:-1]):
             if a.lower() in DATEI_OPTIONEN:
                 texte.append(lies({"cwd": t.cwd}, w[i + 1]) or "")
+        for a in w[1:]:  # psql <drop.sql, ohne Leerzeichen
+            umleitung = re.fullmatch(r"0?<([^<&(].*)", a)
+            if umleitung:
+                texte.append(lies({"cwd": t.cwd}, umleitung.group(1)) or "")
     return _sql("\n".join(texte))

@@ -164,6 +164,28 @@ class Fallsammlungen(unittest.TestCase):
                     self.assertEqual(ergebnis, fall["urteil"], f"{schranke}: {grund}")
 
 
+class Schreibweise(unittest.TestCase):
+    """Windows und macOS finden notizen auch als NOTIZEN, git status nicht."""
+
+    def test_andere_gross_und_kleinschreibung_schuetzt_trotzdem(self):
+        with tempfile.TemporaryDirectory() as ordner:
+            baue_szene("repo", ordner)
+            if not os.path.isdir(os.path.join(ordner, "NOTIZEN")):
+                self.skipTest("Dateisystem unterscheidet Groß- und Kleinschreibung")
+            for fall in (
+                {"befehl": "rm -rf NOTIZEN"},
+                {"befehl": "Remove-Item NOTIZEN -Recurse", "tool": "PowerShell"},
+            ):
+                with self.subTest(**fall):
+                    self.assertEqual(urteil(fall, ordner)[0], "deny")
+            self.assertEqual(urteil({"befehl": "rm -rf BUILD"}, ordner)[0], "allow")  # ignoriert bleibt frei
+
+    def test_fremde_formen_der_eingabe_stuerzen_nicht_ab(self):
+        for daten in ({"tool_name": "Bash", "tool_input": ["rm"]}, {"tool_name": "Bash", "tool_input": None}):
+            self.assertIsNone(bauaufsicht.entscheide(daten))
+        self.assertIsNone(bauaufsicht.entscheide({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": 7}))
+
+
 class HookAufruf(unittest.TestCase):
     """Der Hook als eigener Prozess, so wie Claude Code ihn startet."""
 
