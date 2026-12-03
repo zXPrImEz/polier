@@ -134,8 +134,21 @@ def ohne_zeichenketten(code):
 
 
 def umleitung(wort):
-    """<<EOF, >datei, 2>&1 und Co. sind keine Argumente."""
-    return bool(re.match(r"^\d*[<>]", wort))
+    """<<EOF, >datei, 2>&1, *>datei (PowerShell) und Co. sind keine Argumente."""
+    return bool(re.match(r"^[\d*]*[<>]", wort))
+
+
+def ohne_umleitungen(args):
+    """Entfernt Umleitungen wie 2>/dev/null und > datei samt ihrem Ziel."""
+    rest, ueberspringen = [], False
+    for a in args:
+        if ueberspringen:
+            ueberspringen = False
+        elif umleitung(a):
+            ueberspringen = bool(re.fullmatch(r"[\d*]*[<>]+", a))
+        else:
+            rest.append(a)
+    return rest
 
 
 def basis(wort):
@@ -178,6 +191,8 @@ def ohne_runner(w):
             w = w[2:]
         elif p in ("python", "python3", "py") and len(w) > 2 and w[1] == "-m":
             w = w[2:]
+        elif p == "py" and len(w) > 3 and w[1].startswith("-") and w[2] == "-m":  # py -3 -m pip
+            w = w[3:]
         else:
             return w
         while w and w[0].startswith("-"):

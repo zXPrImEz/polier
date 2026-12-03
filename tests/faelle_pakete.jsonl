@@ -1,0 +1,355 @@
+{"befehl": "npm install reqeusts-utils-plus", "urteil": "ask"}
+{"befehl": "npm i react-table-utils-plus", "urteil": "ask"}
+{"befehl": "npm add fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "pnpm add express-validator-kit-pro", "urteil": "ask"}
+{"befehl": "pnpm install zod-form-helper-xl", "urteil": "ask"}
+{"befehl": "pnpm i vue-grid-toolkit-max", "urteil": "ask"}
+{"befehl": "yarn add react-modal-helper-plus", "urteil": "ask"}
+{"befehl": "yarn global add cli-scaffold-genie", "urteil": "ask"}
+{"befehl": "bun add hono-session-kit-pro", "urteil": "ask"}
+{"befehl": "bun install next-seo-booster-pro", "urteil": "ask"}
+{"befehl": "bun i tailwind-utils-pack", "urteil": "ask"}
+{"befehl": "npm install -g cli-scaffold-genie", "urteil": "ask"}
+{"befehl": "npm i --global scaffold-wizard-pro", "urteil": "ask"}
+{"befehl": "npm install --save-dev lint-rules-booster", "urteil": "ask"}
+{"befehl": "npm i -D vite-plugin-magic-bundle", "urteil": "ask"}
+{"befehl": "npm install react lodash-extras-pro", "urteil": "ask"}
+{"befehl": "npm i react-dom reacct-router", "urteil": "ask"}
+{"befehl": "npm install --save react-qurey", "urteil": "ask"}
+{"befehl": "npm i exprss", "urteil": "ask"}
+{"befehl": "npm i axois", "urteil": "ask"}
+{"befehl": "npm install lodsh", "urteil": "ask"}
+{"befehl": "npm i @fantasy-org/ui-kit", "urteil": "ask"}
+{"befehl": "npm i @acme-labs/helper", "urteil": "ask"}
+{"befehl": "pnpm add @nonexistent-scope/pkg", "urteil": "ask"}
+{"befehl": "yarn add @madeup/thing", "urteil": "ask"}
+{"befehl": "npm i $PKG", "urteil": "ask"}
+{"befehl": "npm install ${PKG}", "urteil": "ask"}
+{"befehl": "npm i \"$PKG\"", "urteil": "ask"}
+{"befehl": "pnpm add $(cat pkgs.txt)", "urteil": "ask"}
+{"befehl": "npm i `cat pkg.txt`", "urteil": "ask"}
+{"befehl": "npm install --registry https://registry.example.org fake-registry-pkg-pro", "urteil": "ask"}
+{"befehl": "npm i --prefix ./tools tool-magic-box", "urteil": "ask"}
+{"befehl": "npm install --tag next next-gen-utils-pro", "urteil": "ask"}
+{"befehl": "npm i -w web web-widget-pack-pro", "urteil": "ask"}
+{"befehl": "pnpm add --filter web web-chart-kit-pro", "urteil": "ask"}
+{"befehl": "pnpm add -F web web-form-kit-pro", "urteil": "ask"}
+{"befehl": "npm i --save-exact --no-audit zxcvb-helper-pro", "urteil": "ask"}
+{"befehl": "npm i react@18 react-grid-magic@2", "urteil": "ask"}
+{"befehl": "npm i react-grid-magic@latest", "urteil": "ask"}
+{"befehl": "npm i typescript@5 ts-helper-pack-pro", "urteil": "ask"}
+{"befehl": "npm install --no-audit --no-fund pkg-quick-pro --save-dev", "urteil": "ask"}
+{"befehl": "bun add -d bun-test-helper-pro", "urteil": "ask"}
+{"befehl": "bash -c \"npm i react-table-utils-plus\"", "urteil": "ask"}
+{"befehl": "sh -c 'pip install reqeusts'", "urteil": "ask"}
+{"befehl": "echo $(npm i react-table-utils-plus)", "urteil": "ask"}
+{"befehl": "cd web && npm i react-table-utils-plus", "urteil": "ask"}
+{"befehl": "cd tools; pip install fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "sudo npm i -g cli-scaffold-genie", "urteil": "ask"}
+{"befehl": "sudo pip install fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "npm run build && npm i react-table-utils-plus", "urteil": "ask"}
+{"befehl": "npm i react-table-utils-plus && npm run build", "urteil": "ask"}
+{"befehl": "git status; npm i react-table-utils-plus", "urteil": "ask"}
+{"befehl": "npm i react && pip install reqeusts", "urteil": "ask"}
+{"befehl": "npm i lodash-extras-pro; npm i react-extras-pro", "urteil": "ask"}
+{"befehl": "pip install reqeusts", "urteil": "ask"}
+{"befehl": "pip install fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "pip3 install fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "pip3.12 install pandsa-helper-pro", "urteil": "ask"}
+{"befehl": "python -m pip install fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "python3 -m pip install reqeusts", "urteil": "ask"}
+{"befehl": "py -m pip install reqeusts", "urteil": "ask"}
+{"befehl": "pip install requests fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "pip install -U fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "pip install --upgrade --user fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "pip install fastapi-auth-helper-pro --user", "urteil": "ask"}
+{"befehl": "pip install -i https://pypi.example.org/simple fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "pip install --index-url https://pypi.example.org/simple fake-index-pkg-pro", "urteil": "ask"}
+{"befehl": "pip install --extra-index-url https://pypi.example.org/simple fake-extra-pkg-pro", "urteil": "ask"}
+{"befehl": "pip install -r requirements.txt fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "pip install -c constraints.txt fake-constrained-pro", "urteil": "ask"}
+{"befehl": "pip install --target ./vendor fake-vendored-pkg-pro", "urteil": "ask"}
+{"befehl": "pip install $PKG", "urteil": "ask"}
+{"befehl": "pip install \"$PKG\"", "urteil": "ask"}
+{"befehl": "pip install $PKG==1.0 fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "pip install \"fake-extras-pkg[email]>=2\"", "urteil": "ask"}
+{"befehl": "pip install fake-pinned-pkg==1.2.3", "urteil": "ask"}
+{"befehl": "pip install \"fake-range-pkg>=1,<2\"", "urteil": "ask"}
+{"befehl": "uv add fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "uv add --dev fake-dev-pkg-pro", "urteil": "ask"}
+{"befehl": "uv add --group lint fake-lint-pkg-pro", "urteil": "ask"}
+{"befehl": "uv pip install fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "uv pip install -r requirements.txt fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "uv tool install fake-cli-tool-pro", "urteil": "ask"}
+{"befehl": "uv tool install ruff fake-cli-tool-pro", "urteil": "ask"}
+{"befehl": "poetry add fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "poetry add --group dev fake-dev-pkg-pro", "urteil": "ask"}
+{"befehl": "poetry add -G dev fake-dev-pkg-pro", "urteil": "ask"}
+{"befehl": "pipx install fake-cli-tool-pro", "urteil": "ask"}
+{"befehl": "pipx install --python python3.12 fake-cli-tool-pro", "urteil": "ask"}
+{"befehl": "pipx install --suffix _x fake-cli-tool-pro", "urteil": "ask"}
+{"befehl": "pip install --no-cache-dir fake-nocache-pkg-pro", "urteil": "ask"}
+{"befehl": "pip install --index-url https://pypi.example.org/simple --trusted-host pypi.example.org fake-host-pkg-pro", "urteil": "ask"}
+{"befehl": "pip install fake_underscore_pkg_pro", "urteil": "ask"}
+{"befehl": "npm i -g my-local-tool", "urteil": "ask", "dateien": {"package.json": "{\"dependencies\": {\"my-local-tool\": \"1.0.0\"}}"}}
+{"befehl": "npm install --global my-local-tool", "urteil": "ask", "dateien": {"package.json": "{\"devDependencies\": {\"my-local-tool\": \"1.0.0\"}}"}}
+{"befehl": "yarn global add my-local-tool", "urteil": "ask", "dateien": {"package.json": "{\"dependencies\": {\"my-local-tool\": \"1.0.0\"}}"}}
+{"befehl": "pipx install my-local-tool", "urteil": "ask", "dateien": {"requirements.txt": "my-local-tool==1.0\n"}}
+{"befehl": "uv tool install my-local-tool", "urteil": "ask", "dateien": {"pyproject.toml": "[project]\ndependencies=['my-local-tool']\n"}}
+{"befehl": "npm i my-local-tool other-fake-tool-pro", "urteil": "ask", "dateien": {"package.json": "{\"dependencies\": {\"my-local-tool\": \"1\"}}"}}
+{"befehl": "npm i my-local-tool", "urteil": "ask", "dateien": {"package.json": "{kaputt"}}
+{"befehl": "npm i my-local-tool", "urteil": "ask", "dateien": {"package.json": "{\"name\": \"x\", \"dependencies\": [\"my-local-tool\"]}"}}
+{"befehl": "npm i other-pkg-in-sub", "urteil": "ask", "dateien": {"web/package.json": "{\"dependencies\": {\"other-pkg-in-sub\": \"1\"}}"}}
+{"befehl": "pip install other-pkg-in-sub", "urteil": "ask", "dateien": {"web/requirements.txt": "other-pkg-in-sub\n"}}
+{"befehl": "cd web && npm i other-fake-pkg", "urteil": "ask", "dateien": {"package.json": "{\"dependencies\": {}}", "web/x.txt": "x"}}
+{"befehl": "pip install my-lib-pro", "urteil": "ask", "dateien": {"other.txt": "my-lib-pro\n"}}
+{"befehl": "pip install my-lib-pro", "urteil": "ask", "dateien": {"README.md": "my-lib-pro\n"}}
+{"befehl": "npm install react-table-utils-plus", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "npm i reqeusts-utils", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "pip install fastapi-auth-helper-pro", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "py -m pip install reqeusts", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "python -m pip install fastapi-auth-helper-pro", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "pip install $pkg", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "npm i $env:PKG", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "npm install react-table-utils-plus; npm run build", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "cd web; npm i react-table-utils-plus", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "uv add fastapi-auth-helper-pro", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "pnpm add react-table-utils-plus", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "yarn add react-table-utils-plus", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "& npm i react-table-utils-plus", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "npm i react-table-utils-plus | Out-Null", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "pip install fastapi-auth-helper-pro 2>&1 | Out-Host", "urteil": "ask", "tool": "PowerShell"}
+{"befehl": "npm install", "urteil": "allow"}
+{"befehl": "npm i", "urteil": "allow"}
+{"befehl": "npm ci", "urteil": "allow"}
+{"befehl": "npm install --no-audit", "urteil": "allow"}
+{"befehl": "pnpm install", "urteil": "allow"}
+{"befehl": "pnpm install --frozen-lockfile", "urteil": "allow"}
+{"befehl": "pnpm i", "urteil": "allow"}
+{"befehl": "yarn", "urteil": "allow"}
+{"befehl": "yarn install", "urteil": "allow"}
+{"befehl": "yarn install --frozen-lockfile", "urteil": "allow"}
+{"befehl": "bun install", "urteil": "allow"}
+{"befehl": "bun i", "urteil": "allow"}
+{"befehl": "pip install -r requirements.txt", "urteil": "allow"}
+{"befehl": "pip install -r requirements-dev.txt", "urteil": "allow"}
+{"befehl": "pip install -e .", "urteil": "allow"}
+{"befehl": "pip install .", "urteil": "allow"}
+{"befehl": "pip install -e '.[dev]'", "urteil": "allow"}
+{"befehl": "python -m pip install -r requirements.txt", "urteil": "allow"}
+{"befehl": "python -m pip install --upgrade pip", "urteil": "allow"}
+{"befehl": "pip install -U pip setuptools wheel", "urteil": "allow"}
+{"befehl": "uv sync", "urteil": "allow"}
+{"befehl": "uv pip install -r requirements.txt", "urteil": "allow"}
+{"befehl": "uv pip install -e .", "urteil": "allow"}
+{"befehl": "poetry install", "urteil": "allow"}
+{"befehl": "pipx ensurepath", "urteil": "allow"}
+{"befehl": "npm i react", "urteil": "allow"}
+{"befehl": "npm install react react-dom", "urteil": "allow"}
+{"befehl": "npm i -D typescript vitest", "urteil": "allow"}
+{"befehl": "npm install --save-dev eslint prettier", "urteil": "allow"}
+{"befehl": "pnpm add zod", "urteil": "allow"}
+{"befehl": "pnpm add -D vitest @types/node", "urteil": "allow"}
+{"befehl": "yarn add axios", "urteil": "allow"}
+{"befehl": "yarn global add typescript", "urteil": "allow"}
+{"befehl": "bun add hono", "urteil": "allow"}
+{"befehl": "bun add -d tsx", "urteil": "allow"}
+{"befehl": "npm i -g typescript", "urteil": "allow"}
+{"befehl": "npm install -g pnpm", "urteil": "allow"}
+{"befehl": "pip install requests", "urteil": "allow"}
+{"befehl": "pip install numpy pandas", "urteil": "allow"}
+{"befehl": "pip3 install pytest", "urteil": "allow"}
+{"befehl": "python -m pip install ruff", "urteil": "allow"}
+{"befehl": "py -m pip install black", "urteil": "allow"}
+{"befehl": "uv add httpx", "urteil": "allow"}
+{"befehl": "uv add --dev pytest", "urteil": "allow"}
+{"befehl": "uv pip install fastapi", "urteil": "allow"}
+{"befehl": "uv tool install ruff", "urteil": "allow"}
+{"befehl": "poetry add pydantic", "urteil": "allow"}
+{"befehl": "poetry add --group dev pytest", "urteil": "allow"}
+{"befehl": "pipx install poetry", "urteil": "allow"}
+{"befehl": "pipx install black", "urteil": "allow"}
+{"befehl": "pip install Flask", "urteil": "allow"}
+{"befehl": "pip install PyYAML", "urteil": "allow"}
+{"befehl": "pip install scikit-learn", "urteil": "allow"}
+{"befehl": "pip install typing_extensions", "urteil": "allow"}
+{"befehl": "pip install Pillow", "urteil": "allow"}
+{"befehl": "npm i React", "urteil": "allow"}
+{"befehl": "npm i @types/node", "urteil": "allow"}
+{"befehl": "npm i -D @types/react @types/react-dom", "urteil": "allow"}
+{"befehl": "npm i @babel/core @babel/preset-env", "urteil": "allow"}
+{"befehl": "pnpm add @tanstack/react-query", "urteil": "allow"}
+{"befehl": "yarn add @radix-ui/react-dialog", "urteil": "allow"}
+{"befehl": "npm i @anthropic-ai/sdk", "urteil": "allow"}
+{"befehl": "npm i @aws-sdk/client-s3", "urteil": "allow"}
+{"befehl": "npm i @fontsource/inter", "urteil": "allow"}
+{"befehl": "pnpm add @typescript-eslint/parser", "urteil": "allow"}
+{"befehl": "npm i @vercel/analytics", "urteil": "allow"}
+{"befehl": "npm i react@18", "urteil": "allow"}
+{"befehl": "npm i react@latest", "urteil": "allow"}
+{"befehl": "npm i react@^18.2.0", "urteil": "allow"}
+{"befehl": "npm i typescript@5.4.2 -D", "urteil": "allow"}
+{"befehl": "pnpm add zod@3", "urteil": "allow"}
+{"befehl": "yarn add axios@1.6.0", "urteil": "allow"}
+{"befehl": "bun add hono@4", "urteil": "allow"}
+{"befehl": "npm i @types/node@20", "urteil": "allow"}
+{"befehl": "npm i @babel/core@7.24.0", "urteil": "allow"}
+{"befehl": "pip install requests==2.31", "urteil": "allow"}
+{"befehl": "pip install requests==2.31.0 numpy>=1.26", "urteil": "allow"}
+{"befehl": "pip install \"pydantic[email]>=2\"", "urteil": "allow"}
+{"befehl": "pip install \"requests>=2,<3\"", "urteil": "allow"}
+{"befehl": "pip install 'uvicorn[standard]'", "urteil": "allow"}
+{"befehl": "pip install requests~=2.31", "urteil": "allow"}
+{"befehl": "uv add \"fastapi>=0.110\"", "urteil": "allow"}
+{"befehl": "poetry add requests@^2.31", "urteil": "allow"}
+{"befehl": "pip install \"httpx[http2]==0.27\"", "urteil": "allow"}
+{"befehl": "pip install pytest;python_version>'3.8'", "urteil": "allow"}
+{"befehl": "npm i typescript@$TS", "urteil": "allow"}
+{"befehl": "npm i -D typescript@$TS", "urteil": "allow"}
+{"befehl": "pip install requests==$VER", "urteil": "allow"}
+{"befehl": "pnpm add zod@${ZOD_VERSION}", "urteil": "allow"}
+{"befehl": "pip install ./local-pkg", "urteil": "allow"}
+{"befehl": "pip install ../shared", "urteil": "allow"}
+{"befehl": "pip install /opt/pkgs/fake-local-pkg", "urteil": "allow"}
+{"befehl": "pip install ~/src/fake-local-pkg", "urteil": "allow"}
+{"befehl": "pip install dist/fake_pkg-1.0-py3-none-any.whl", "urteil": "allow"}
+{"befehl": "pip install fake_pkg-1.0.tar.gz", "urteil": "allow"}
+{"befehl": "pip install build/fake-pkg.zip", "urteil": "allow"}
+{"befehl": "pip install git+https://github.com/example/fake-pkg.git", "urteil": "allow"}
+{"befehl": "pip install git+https://github.com/example/fake-pkg.git@v1.0#egg=fake-pkg", "urteil": "allow"}
+{"befehl": "pip install https://example.org/fake_pkg-1.0.tar.gz", "urteil": "allow"}
+{"befehl": "pip install C:\\pkgs\\fake_pkg.whl", "urteil": "allow"}
+{"befehl": "pip install .\\vendor\\fake-pkg", "urteil": "allow"}
+{"befehl": "npm i ./vendor/fake-pkg", "urteil": "allow"}
+{"befehl": "npm i ../shared-lib", "urteil": "allow"}
+{"befehl": "npm i file:../shared-lib", "urteil": "allow"}
+{"befehl": "npm i link:../shared-lib", "urteil": "allow"}
+{"befehl": "npm i workspace:*", "urteil": "allow"}
+{"befehl": "npm i ./fake-pkg-1.0.0.tgz", "urteil": "allow"}
+{"befehl": "npm i https://example.org/fake-pkg-1.0.0.tgz", "urteil": "allow"}
+{"befehl": "npm i github:example/fake-repo", "urteil": "allow"}
+{"befehl": "npm i git+https://github.com/example/fake-repo.git", "urteil": "allow"}
+{"befehl": "npm i example/fake-repo", "urteil": "allow"}
+{"befehl": "npm i npm:react@18", "urteil": "allow"}
+{"befehl": "npm i jsr:@std/path", "urteil": "allow"}
+{"befehl": "pnpm add ./packages/ui", "urteil": "allow"}
+{"befehl": "pnpm add workspace:ui@*", "urteil": "allow"}
+{"befehl": "yarn add file:./vendor/fake-pkg", "urteil": "allow"}
+{"befehl": "yarn add ./fake-pkg.tgz", "urteil": "allow"}
+{"befehl": "bun add github:example/fake-repo", "urteil": "allow"}
+{"befehl": "uv add ./libs/fake-pkg", "urteil": "allow"}
+{"befehl": "uv add git+https://github.com/example/fake-pkg", "urteil": "allow"}
+{"befehl": "uv pip install ./libs/fake-pkg", "urteil": "allow"}
+{"befehl": "poetry add ./libs/fake-pkg", "urteil": "allow"}
+{"befehl": "poetry add git+https://github.com/example/fake-pkg.git", "urteil": "allow"}
+{"befehl": "pipx install git+https://github.com/example/fake-cli.git", "urteil": "allow"}
+{"befehl": "pipx install ./fake-cli", "urteil": "allow"}
+{"befehl": "uv tool install git+https://github.com/example/fake-cli", "urteil": "allow"}
+{"befehl": "npm i fake-dry-run-pkg --dry-run", "urteil": "allow"}
+{"befehl": "npm install --dry-run fake-dry-run-pkg", "urteil": "allow"}
+{"befehl": "pnpm add fake-dry-run-pkg --dry-run", "urteil": "allow"}
+{"befehl": "pip install --dry-run fake-dry-run-pkg", "urteil": "allow"}
+{"befehl": "pip install fake-dry-run-pkg --dry-run", "urteil": "allow"}
+{"befehl": "uv pip install --dry-run fake-dry-run-pkg", "urteil": "allow"}
+{"befehl": "npm i react > log.txt 2>&1", "urteil": "allow"}
+{"befehl": "npm i react 2>&1 | tail -5", "urteil": "allow"}
+{"befehl": "pip install requests > /dev/null", "urteil": "allow"}
+{"befehl": "pip install requests 2>/dev/null", "urteil": "allow"}
+{"befehl": "npm i react >> install.log", "urteil": "allow"}
+{"befehl": "npm i fake-quiet-pkg --dry-run > out.txt", "urteil": "allow"}
+{"befehl": "npm i react *> $null", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "pip install requests *> $null", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "npm i react 2>&1 | Out-Null", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "npm ci", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "py -m pip install -r requirements.txt", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "py -m pip install requests", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "pip install $env:TEMP\\fake_pkg.whl", "urteil": "allow", "tool": "PowerShell"}
+{"befehl": "npm i $PKG --dry-run", "urteil": "allow"}
+{"befehl": "npm run build", "urteil": "allow"}
+{"befehl": "npm test", "urteil": "allow"}
+{"befehl": "npm view fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "npm info fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "npm search fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "npm ls", "urteil": "allow"}
+{"befehl": "npm uninstall fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "npm update", "urteil": "allow"}
+{"befehl": "npm audit", "urteil": "allow"}
+{"befehl": "npx create-vite", "urteil": "allow"}
+{"befehl": "npx --yes fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "pnpm dlx create-vite", "urteil": "allow"}
+{"befehl": "pnpm run dev", "urteil": "allow"}
+{"befehl": "pnpm remove fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "yarn build", "urteil": "allow"}
+{"befehl": "yarn dev", "urteil": "allow"}
+{"befehl": "yarn remove fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "yarn upgrade", "urteil": "allow"}
+{"befehl": "bun run dev", "urteil": "allow"}
+{"befehl": "bun test", "urteil": "allow"}
+{"befehl": "pip list", "urteil": "allow"}
+{"befehl": "pip freeze", "urteil": "allow"}
+{"befehl": "pip show fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "pip uninstall fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "pip uninstall -y fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "pip index versions fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "pip download fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "pip --version", "urteil": "allow"}
+{"befehl": "python -m pip list", "urteil": "allow"}
+{"befehl": "python -m venv .venv", "urteil": "allow"}
+{"befehl": "uv run pytest", "urteil": "allow"}
+{"befehl": "uv run python main.py", "urteil": "allow"}
+{"befehl": "uv lock", "urteil": "allow"}
+{"befehl": "uv remove fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "poetry remove fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "poetry run pytest", "urteil": "allow"}
+{"befehl": "poetry show", "urteil": "allow"}
+{"befehl": "pipx list", "urteil": "allow"}
+{"befehl": "pipx run fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "pipx uninstall fake-lookup-pkg", "urteil": "allow"}
+{"befehl": "echo npm i fake-echo-pkg-pro", "urteil": "allow"}
+{"befehl": "echo \"pip install fake-echo-pkg-pro\"", "urteil": "allow"}
+{"befehl": "grep -n \"npm i fake-grep-pkg\" README.md", "urteil": "allow"}
+{"befehl": "ls node_modules", "urteil": "allow"}
+{"befehl": "npm i my-local-lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}"}}
+{"befehl": "npm i my-dev-lib", "urteil": "allow", "dateien": {"package.json": "{\"devDependencies\": {\"my-dev-lib\": \"1\"}}"}}
+{"befehl": "npm i my-peer-lib", "urteil": "allow", "dateien": {"package.json": "{\"peerDependencies\": {\"my-peer-lib\": \"1\"}}"}}
+{"befehl": "npm i my-opt-lib", "urteil": "allow", "dateien": {"package.json": "{\"optionalDependencies\": {\"my-opt-lib\": \"1\"}}"}}
+{"befehl": "pnpm add my-local-lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}"}}
+{"befehl": "yarn add my-local-lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}"}}
+{"befehl": "bun add my-local-lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}"}}
+{"befehl": "npm i my-local-lib@2", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}"}}
+{"befehl": "npm i @my-org/my-lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"@my-org/my-lib\": \"1\"}}"}}
+{"befehl": "npm i @my-org/my-lib@3 -D", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"@my-org/my-lib\": \"1\"}}"}}
+{"befehl": "npm i My-Local-Lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}"}}
+{"befehl": "npm i my-local-lib react my-dev-lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}, \"devDependencies\": {\"my-dev-lib\": \"1\"}}"}}
+{"befehl": "cd web && npm i my-local-lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}", "web/x.txt": "x"}}
+{"befehl": "cd web && npm i my-sub-lib", "urteil": "allow", "dateien": {"web/package.json": "{\"dependencies\": {\"my-sub-lib\": \"1\"}}"}}
+{"befehl": "cd web && pip install my-py-lib", "urteil": "allow", "dateien": {"requirements.txt": "my-py-lib==1.0\n", "web/x.txt": "x"}}
+{"befehl": "pip install my-py-lib", "urteil": "allow", "dateien": {"requirements.txt": "my-py-lib==1.0\n"}}
+{"befehl": "pip install My_Py_Lib", "urteil": "allow", "dateien": {"requirements.txt": "my-py-lib==1.0\n"}}
+{"befehl": "pip install my-py-lib", "urteil": "allow", "dateien": {"requirements.txt": "My_Py_Lib>=1\n"}}
+{"befehl": "pip install my.py.lib", "urteil": "allow", "dateien": {"requirements.txt": "my-py-lib\n"}}
+{"befehl": "pip install my-py-lib==2.0", "urteil": "allow", "dateien": {"requirements.txt": "my-py-lib\n"}}
+{"befehl": "pip install \"my-py-lib[extra]>=2\"", "urteil": "allow", "dateien": {"requirements.txt": "my-py-lib\n"}}
+{"befehl": "pip install my-py-lib", "urteil": "allow", "dateien": {"requirements-dev.txt": "my-py-lib\n"}}
+{"befehl": "pip3 install my-py-lib", "urteil": "allow", "dateien": {"pyproject.toml": "[project]\nname='x'\ndependencies=['my-py-lib>=1']\n"}}
+{"befehl": "python -m pip install my-py-lib", "urteil": "allow", "dateien": {"pyproject.toml": "[tool.poetry.dependencies]\nmy-py-lib='^1'\n"}}
+{"befehl": "uv add my-py-lib", "urteil": "allow", "dateien": {"pyproject.toml": "[project]\ndependencies=['my-py-lib']\n"}}
+{"befehl": "uv pip install my-py-lib", "urteil": "allow", "dateien": {"uv.lock": "[[package]]\nname = \"my-py-lib\"\nversion = \"1.0\"\n"}}
+{"befehl": "uv add My_Py_Lib", "urteil": "allow", "dateien": {"uv.lock": "[[package]]\nname = \"my-py-lib\"\nversion = \"1.0\"\n"}}
+{"befehl": "poetry add my-py-lib", "urteil": "allow", "dateien": {"poetry.lock": "[[package]]\nname = \"my-py-lib\"\n"}}
+{"befehl": "pip install my-py-lib other-py-lib", "urteil": "allow", "dateien": {"requirements.txt": "my-py-lib\nother-py-lib\n"}}
+{"befehl": "pip install my-py-lib", "urteil": "allow", "dateien": {"setup.py": "setup(install_requires=['my-py-lib'])\n"}}
+{"befehl": "pip install my-py-lib", "urteil": "allow", "dateien": {"Pipfile": "[packages]\nmy-py-lib = '*'\n"}}
+{"befehl": "pip install my-py-lib", "urteil": "allow", "dateien": {"setup.cfg": "[options]\ninstall_requires =\n    my-py-lib\n"}}
+{"befehl": "py -m pip install my-py-lib", "urteil": "allow", "dateien": {"requirements.txt": "my-py-lib\n"}, "tool": "PowerShell"}
+{"befehl": "npm i my-local-lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}"}, "tool": "PowerShell"}
+{"befehl": "npm i my-local-lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}"}, "git": "committet"}
+{"befehl": "cd web; npm i my-sub-lib", "urteil": "allow", "dateien": {"web/package.json": "{\"dependencies\": {\"my-sub-lib\": \"1\"}}"}, "tool": "PowerShell"}
+{"befehl": "npm i my-local-lib", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}", "web/x.txt": "x"}}
+{"befehl": "bash -c \"npm i my-local-lib\"", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}"}}
+{"befehl": "npm i my-local-lib && npm run build", "urteil": "allow", "dateien": {"package.json": "{\"dependencies\": {\"my-local-lib\": \"1\"}}"}}
+{"befehl": "py -3 -m pip install fastapi-auth-helper-pro", "urteil": "ask"}
+{"befehl": "poetry add --optional fake-opt-pkg-pro", "urteil": "ask"}
+{"befehl": "pip install fake-pkg @ https://example.org/fake_pkg-1.0.tar.gz", "urteil": "allow"}
+{"befehl": "npm i -D @playwright/test@$(npm view @playwright/test version) 2>&1 | tail -2", "urteil": "allow"}
+{"befehl": "pnpm install --frozen-lockfile --prefer-offline *> $null", "tool": "PowerShell", "urteil": "allow"}

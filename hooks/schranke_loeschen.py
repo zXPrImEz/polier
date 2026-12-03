@@ -19,9 +19,9 @@ from befehl import (
     kurzflags,
     norm,
     ohne_runner,
+    ohne_umleitungen,
     ohne_zeichenketten,
     setze_ein,
-    umleitung,
 )
 from sprache import t as _t
 
@@ -216,19 +216,6 @@ def _schwerstes(urteile):
     return min(urteile, key=lambda u: u[0] != "deny") if urteile else None
 
 
-def _woerter_ohne_umleitung(args):
-    """Entfernt Umleitungen wie 2>/dev/null und > datei samt ihrem Ziel."""
-    rest, ueberspringen = [], False
-    for a in args:
-        if ueberspringen:
-            ueberspringen = False
-        elif umleitung(a):
-            ueberspringen = bool(re.fullmatch(r"\d*[<>]+", a))
-        else:
-            rest.append(a)
-    return rest
-
-
 def _rekursiv(args):
     for a in args:
         if a == "--recursive":
@@ -264,7 +251,7 @@ def _ziele(args):
 
 
 def _loeschen(teil, args, name):
-    ziele = _ziele(_woerter_ohne_umleitung(args))
+    ziele = _ziele(ohne_umleitungen(args))
     if not ziele:
         return "ask", _t(
             f"{name} löscht rekursiv, das Ziel kommt aus einer Pipeline und lässt sich nicht prüfen",
