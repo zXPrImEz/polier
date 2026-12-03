@@ -37,8 +37,21 @@ def kontext(projekt):
     return teile
 
 
+def modellwahl():
+    """Sagt der Sitzung, dass ihre Subagenten nicht mehr ihr Modell erben: Sonst wählt sie das teure nie bewusst."""
+    from agentenbudget import STUFEN
+
+    wunsch = os.environ.get("POLIER_SUBAGENTEN_MODELL", "").lower()
+    if wunsch not in STUFEN:
+        return None
+    return (
+        f"Hinweis von Polier: Subagenten ohne Modellangabe starten auf {wunsch} (POLIER_SUBAGENTEN_MODELL). Braucht "
+        "ein Auftrag das Modell dieser Sitzung, etwa knifflige Code- oder Architekturarbeit, setz model im Aufruf."
+    )
+
+
 def hinweis(projekt):
-    return "\n".join(t for t in [bauplan(projekt), *kontext(projekt)] if t) or None
+    return "\n".join(t for t in [bauplan(projekt), modellwahl(), *kontext(projekt)] if t) or None
 
 
 def bauplan(projekt):

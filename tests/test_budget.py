@@ -6,6 +6,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from test_schreibschutz import HOOKS, Projekt, hook
 
@@ -72,6 +73,43 @@ class Agentenbudget(Projekt):
     def test_ohne_protokoll_bleibt_der_hook_still(self):
         eingabe = {"tool_name": "Agent", "tool_input": {}, "transcript_path": str(self.projekt / "fehlt.jsonl")}
         self.assertIsNone(hook("agentenbudget.py", eingabe, self.projekt))
+
+
+class Modellwahl(Projekt):
+    """POLIER_SUBAGENTEN_MODELL: Subagenten ohne Modellangabe starten auf dem gewünschten, billigeren Modell."""
+
+    def eingabe_nach_hook(self, sitzung="claude-opus-5-5", wunsch="sonnet", **eingabe):
+        pfad = self.projekt / "sitzung.jsonl"
+        zeile = {"type": "assistant", "message": {"model": sitzung, "content": [{"type": "text", "text": "x"}]}}
+        pfad.write_text(json.dumps(zeile, separators=(",", ":")) + "\n", encoding="utf-8")
+        daten = {"tool_name": "Agent", "tool_use_id": "t1", "transcript_path": str(pfad)}
+        daten["tool_input"] = {"prompt": "Bau die Kasse.", "description": "Kasse", **eingabe}
+        with mock.patch.dict(os.environ, {"POLIER_SUBAGENTEN_MODELL": wunsch}):
+            ausgabe = hook("agentenbudget.py", daten, self.projekt)
+        return ausgabe and ausgabe["updatedInput"]
+
+    def test_setzt_das_modell_und_laesst_den_rest(self):
+        neu = self.eingabe_nach_hook(subagent_type="general-purpose")
+        self.assertEqual(
+            neu,
+            {"prompt": "Bau die Kasse.", "description": "Kasse", "subagent_type": "general-purpose", "model": "sonnet"},
+        )
+        self.assertEqual(self.eingabe_nach_hook()["model"], "sonnet")  # ohne Typ: general-purpose
+        self.assertEqual(self.eingabe_nach_hook(subagent_type="Explore", wunsch="haiku")["model"], "haiku")
+
+    def test_ausdrueckliche_wahl_und_eigene_typen_bleiben(self):
+        self.assertIsNone(self.eingabe_nach_hook(model="opus"))
+        self.assertIsNone(self.eingabe_nach_hook(subagent_type="polier:gutachter"))
+        self.assertIsNone(self.eingabe_nach_hook(subagent_type="fork"))
+
+    def test_hebt_nie_auf_ein_teureres_modell(self):
+        self.assertIsNone(self.eingabe_nach_hook(sitzung="claude-sonnet-5-5"))
+        self.assertIsNone(self.eingabe_nach_hook(sitzung="claude-haiku-5-5"))
+        self.assertIsNone(self.eingabe_nach_hook(sitzung="unbekannt"))
+
+    def test_ohne_einstellung_oder_mit_unsinn_aendert_sich_nichts(self):
+        self.assertIsNone(self.eingabe_nach_hook(wunsch=""))
+        self.assertIsNone(self.eingabe_nach_hook(wunsch="gpt"))
 
 
 class Komprimierung(Projekt):

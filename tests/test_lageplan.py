@@ -95,6 +95,12 @@ class Sitzungsstart(Projekt):
         with mock.patch.dict(os.environ, {"POLIER_LAGEPLAN": "an"}):
             self.assertIn("teil0.py (tue_0)", sitzungsstart.hinweis(str(self.projekt)))
 
+    def test_modellwahl_wird_der_sitzung_gesagt(self):
+        with mock.patch.dict(os.environ, {"POLIER_SUBAGENTEN_MODELL": "sonnet"}):
+            self.assertIn("starten auf sonnet", sitzungsstart.hinweis(str(self.projekt)))
+        with mock.patch.dict(os.environ, {"POLIER_SUBAGENTEN_MODELL": "gpt"}):
+            self.assertNotIn("Modellangabe", sitzungsstart.hinweis(str(self.projekt)))
+
 
 class Subagent(Projekt):
     eingabe = {"hook_event_name": "SubagentStart", "agent_type": "general-purpose", "agent_id": "a1"}

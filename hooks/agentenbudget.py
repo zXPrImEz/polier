@@ -10,7 +10,8 @@ ergab das rund eine Rückfrage pro Arbeitstag. POLIER_AGENTEN_MAX ändert die Gr
 Eine laufende Kolonne zählt nicht: Dort sind parallele Subagenten der Auftrag.
 
 Derselbe Hook hängt in großen Projekten den Lageplan zum Auftrag an den Auftrag des Subagenten (mit_lageplan):
-Zwei Hooks am selben Aufruf laufen parallel, und nur einer darf die Eingabe ändern.
+Zwei Hooks am selben Aufruf laufen parallel, und nur einer darf die Eingabe ändern. Aus demselben Grund setzt er
+hier auch das Modell aus POLIER_SUBAGENTEN_MODELL (wunschmodell).
 Nur Python-Standardbibliothek.
 """
 
@@ -21,6 +22,8 @@ import time
 
 GRENZE = 10
 WERKZEUGE = ("Agent", "Task")
+STUFEN = ("haiku", "sonnet", "opus", "fable")  # billig nach teuer
+ERBEN = ("general-purpose", "Explore", "Plan")  # Typen, die ohne Angabe das Modell der Sitzung erben
 
 
 def grenze():
@@ -104,6 +107,39 @@ def mit_lageplan(daten, projekt):
     return {**eingabe, "prompt": f"{eingabe['prompt']}\n\n{plan}"} if plan else None
 
 
+def sitzungsmodell(protokoll):
+    """Die Modellfamilie, auf der die Sitzung zuletzt lief, aus dem Ende des Protokolls. None, wenn unklar."""
+    import re
+
+    try:
+        with open(protokoll, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - 400_000))
+            modelle = re.findall(rb'"model":"claude-([a-z]+)', f.read())
+    except (OSError, TypeError):
+        return None
+    return modelle[-1].decode() if modelle and modelle[-1].decode() in STUFEN else None
+
+
+def wunschmodell(daten):
+    """Das Modell aus POLIER_SUBAGENTEN_MODELL, wenn der Aufruf keins nennt und die Sitzung auf einem teureren läuft.
+
+    In der eigenen Historie liefen 73 % der Subagenten-Tokens auf Opus, weil ein Subagent ohne Angabe das Modell
+    der Sitzung erbt. Mit der Einstellung wird das teure Modell zur bewussten Wahl: Wer es für einen Auftrag braucht,
+    setzt model im Aufruf. Typen mit eigenem Modell (Plugin-Agenten, der Gutachter) bleiben, wie sie sind.
+    """
+    wunsch = os.environ.get("POLIER_SUBAGENTEN_MODELL", "").lower()
+    eingabe = daten.get("tool_input")
+    if wunsch not in STUFEN or not isinstance(eingabe, dict) or eingabe.get("model"):
+        return None
+    if str(eingabe.get("subagent_type") or "general-purpose") not in ERBEN:
+        return None
+    laufend = sitzungsmodell(daten.get("transcript_path"))
+    if laufend is None or STUFEN.index(laufend) <= STUFEN.index(wunsch):
+        return None  # nie auf ein teureres Modell heben
+    return wunsch
+
+
 def main():
     try:
         daten = json.loads(sys.stdin.buffer.read().decode("utf-8"))
@@ -119,6 +155,9 @@ def main():
             "liest sich neu ein. Lohnt sich nur für Arbeit, die wirklich unabhängig ist."
         )
     eingabe = mit_lageplan(daten, projekt)
+    modell = wunschmodell(daten)
+    if modell:
+        eingabe = {**(eingabe or daten["tool_input"]), "model": modell}
     if eingabe:
         antwort["updatedInput"] = eingabe  # ersetzt die ganze Eingabe, deshalb alle Felder
     if antwort:
