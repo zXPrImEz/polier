@@ -1,6 +1,6 @@
 ---
 name: bericht
-description: Wertet das Polier-Bautagebuch aus / Reports on the Polier log
+description: Wertet das Bautagebuch aus / Reports on the Polier log
 disable-model-invocation: true
 argument-hint: "[Tage]"
 ---

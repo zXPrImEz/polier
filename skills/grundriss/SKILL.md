@@ -1,6 +1,6 @@
 ---
 name: grundriss
-description: Klärt eine Idee und schreibt Bauplan und prüfbare Abnahmekriterien nach .polier/, bevor etwas Neues gebaut wird / Clarifies an idea and writes plan and acceptance criteria before something new is built
+description: Bauplan und prüfbare Kriterien, bevor gebaut wird / Plan and testable criteria before building something new
 ---
 
 # Grundriss

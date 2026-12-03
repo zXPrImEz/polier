@@ -1,6 +1,6 @@
 ---
 name: kolonne
-description: Baut unabhängige Lose parallel in Git-Worktrees / Builds independent parts in parallel git worktrees
+description: Baut Lose parallel in Git-Worktrees / Builds parts in parallel git worktrees
 disable-model-invocation: true
 argument-hint: "[Anzahl, Standard 3]"
 ---
