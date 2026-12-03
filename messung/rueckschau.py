@@ -11,10 +11,11 @@ wie sie heute auf der Platte liegen.
 Mit --belege prüft es stattdessen jede Schlussnachricht: Welche Aussage ("Tests grün", "committet") hatte in der
 Sitzung keinen Beleg? Mit --kontext zeigt es, wohin der Kontext geht: Ergebnistext je Werkzeug, große
 Ausgaben, wiederholtes Lesen und Subagenten je Sitzung. Mit --erkundung zeigt es, was eine Sitzung liest, bevor
-sie zum ersten Mal etwas ändert. Mit --subagenten zeigt es, was Subagenten in ihren Kontext holen.
+sie zum ersten Mal etwas ändert. Mit --subagenten zeigt es, was Subagenten in ihren Kontext holen. Mit --auftrag
+prüft es, ob der Lageplan zum Auftrag die Dateien trifft, die ein Subagent dann wirklich gelesen hat.
 
 Aufruf: python messung/rueckschau.py [--ordner ~/.claude/projects] [--alle]
-        [--belege | --kontext | --erkundung | --subagenten]
+        [--belege | --kontext | --erkundung | --subagenten | --auftrag [--umzug ALT=NEU]]
 """
 
 import argparse
@@ -33,6 +34,7 @@ import schranke_geheimnisse  # noqa: E402
 import schranke_loeschen  # noqa: E402
 
 UNKLAR = "existiert nicht mehr"
+BACKSLASH = chr(92)
 NOTIZEN = (".md", ".mdx", ".txt", ".rst")
 WERKZEUGE = (b'"name":"Bash"', b'"name":"PowerShell"')
 # Test-, Build- und Lint-Läufe: die einzigen Shell-Ausgaben, die sich kürzen ließen, ohne gezieltes Lesen zu stören
@@ -399,6 +401,73 @@ def subagenten_rueckschau(ordner):
     )
 
 
+def _auftrag(datei):
+    """(Auftragstext, Arbeitsordner) eines Subagenten: seine erste Nachricht."""
+    try:
+        with datei.open("rb") as f:
+            for zeile in f:
+                eintrag = json.loads(zeile)
+                inhalt = (eintrag.get("message") or {}).get("content")
+                if eintrag.get("type") == "user" and inhalt:
+                    if isinstance(inhalt, list):
+                        inhalt = " ".join(str(t.get("text", "")) for t in inhalt if isinstance(t, dict))
+                    return str(inhalt), eintrag.get("cwd")
+    except (OSError, ValueError, AttributeError):
+        pass
+    return "", None
+
+
+def auftrag_rueckschau(ordner, umzug=()):
+    """Trifft der Lageplan zum Auftrag die Dateien, die der Subagent dann wirklich gelesen hat?
+
+    Nimmt jeden Subagenten der Historie, dessen Projekt es noch gibt und zu groß für den ganzen Lageplan ist,
+    wählt aus dem heutigen Stand des Projekts die Dateien zu seinem Auftrag und vergleicht sie mit dem, was er
+    gelesen oder geändert hat. Dateien, die der Auftrag selbst nennt, zählen nicht: Die musste niemand suchen.
+    umzug: Paare (alter Ordner, neuer Ordner) für Projekte, die seither umgezogen sind.
+    """
+    import lageplan
+
+    projekte, zeilen, fehlt, klein = {}, [], 0, 0
+    for kind in sorted(Path(ordner).expanduser().glob("*/*/subagents/**/*.jsonl")):
+        auftrag, cwd = _auftrag(kind)
+        cwd = re.split(r"[\\/](?:\.claude[\\/])?\.?worktrees[\\/]", cwd or "")[0]  # Worktree: das Hauptprojekt nehmen
+        for alt, neu in umzug:
+            if cwd.lower().startswith(alt.lower()):
+                cwd = neu
+        if not cwd or not Path(cwd).is_dir():
+            fehlt += 1
+            continue
+        if cwd not in projekte:
+            pfade = lageplan.dateien(cwd)
+            gross = len(pfade) >= lageplan.AB and not lageplan.passt_ganz(pfade)
+            projekte[cwd] = (pfade, *lageplan.lies(cwd, pfade, mit_inhalt=True)) if gross else None
+        if not projekte[cwd]:
+            klein += 1
+            continue
+        pfade = projekte[cwd][0]
+        klein_zu_pfad = {p.lower(): p for p in pfade}
+        gesucht = set()
+        for name, eingabe, _ in _ergebnisse(kind):
+            if name in ("Read", "Edit"):
+                # Vom Ende her vergleichen: Subagenten arbeiten oft in Worktrees, die es heute nicht mehr gibt
+                teile = str(eingabe.get("file_path")).replace(BACKSLASH, "/").lower().split("/")
+                gesucht |= {klein_zu_pfad.get("/".join(teile[i:])) for i in range(1, len(teile))}
+        gesucht -= {None, *lageplan.genannte(pfade, auftrag)}
+        if gesucht:
+            gewaehlt = set(lageplan.waehle(*projekte[cwd], auftrag)[0])
+            zeilen.append((len(gewaehlt & gesucht), len(gewaehlt), len(gesucht), len(pfade)))
+    print(f"{fehlt} Subagenten ohne heutigen Projektordner, {klein} in Projekten mit ganzem oder ohne Lageplan")
+    if not zeilen:
+        return
+    n = len(zeilen)
+    print(f"{n} Subagenten in großen Projekten, die Code gelesen oder geändert haben, den ihr Auftrag nicht nannte:")
+    print(f"  gewählte Dateien im Median {_median([g for _, g, _, _ in zeilen])}", end="")
+    print(f", selbst gesuchte {_median([s for *_, s, _ in zeilen])}")
+    print(f"  mindestens eine gesuchte Datei gewählt: {_anteil(sum(t > 0 for t, *_ in zeilen), n)}")
+    print(f"  Anteil der gesuchten Dateien, die gewählt waren: {sum(t / s for t, _, s, _ in zeilen) / n:.0%}")
+    print(f"  zum Vergleich, zufällige Auswahl gleicher Größe: {sum(g / p for _, g, _, p in zeilen) / n:.0%}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--ordner", default="~/.claude/projects")
@@ -407,6 +476,8 @@ def main():
     parser.add_argument("--kontext", action="store_true", help="zeigen, wohin der Kontext geht")
     parser.add_argument("--erkundung", action="store_true", help="zeigen, was vor der ersten Änderung gelesen wird")
     parser.add_argument("--subagenten", action="store_true", help="zeigen, was Subagenten in den Kontext holen")
+    parser.add_argument("--auftrag", action="store_true", help="prüfen, ob der Lageplan zum Auftrag trifft")
+    parser.add_argument("--umzug", action="append", default=[], metavar="ALT=NEU", help="Projekt zog um")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     for gewaehlt, lauf in (
@@ -418,6 +489,9 @@ def main():
         if gewaehlt:
             lauf(args.ordner)
             return
+    if args.auftrag:
+        auftrag_rueckschau(args.ordner, [u.split("=", 1) for u in args.umzug])
+        return
     bauaufsicht.SCHRANKEN = [s for s in bauaufsicht.SCHRANKEN if s is not schranke_geheimnisse]
     schranke_loeschen.FEHLENDES_IST_HARMLOS = False  # Ziele fehlen hier nur, weil sie längst gelöscht sind
 

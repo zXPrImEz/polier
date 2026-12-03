@@ -8,6 +8,9 @@ Nummer GRENZE+1, 2*GRENZE+1 und so weiter nach. Dazwischen bleibt er still.
 In 887 echten Sitzungen starteten nur 56 überhaupt Subagenten (Median 5, einzelne über 100). Mit der Grenze 10
 ergab das rund eine Rückfrage pro Arbeitstag. POLIER_AGENTEN_MAX ändert die Grenze, 0 schaltet den Hook ab.
 Eine laufende Kolonne zählt nicht: Dort sind parallele Subagenten der Auftrag.
+
+Derselbe Hook hängt in großen Projekten den Lageplan zum Auftrag an den Auftrag des Subagenten (mit_lageplan):
+Zwei Hooks am selben Aufruf laufen parallel, und nur einer darf die Eingabe ändern.
 Nur Python-Standardbibliothek.
 """
 
@@ -50,23 +53,18 @@ def bisherige_starts(protokoll, dieser=None):
     return starts
 
 
-def main():
-    try:
-        daten = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-        protokoll, dieser = daten.get("transcript_path"), daten.get("tool_use_id")
-    except (ValueError, AttributeError):
-        sys.exit(0)  # ein Zähler ist kein Grund, einen Subagenten aufzuhalten
+def rueckfrage(daten, projekt):
+    """Der Grund für eine Rückfrage, wenn dieser Start die Grenze überschreitet, sonst None."""
     maximum = grenze()
     if not maximum:
-        sys.exit(0)
-    nummer = bisherige_starts(protokoll, dieser) + 1
+        return None
+    nummer = bisherige_starts(daten.get("transcript_path"), daten.get("tool_use_id")) + 1
     if nummer <= maximum or (nummer - 1) % maximum:
-        sys.exit(0)
-    projekt = os.environ.get("CLAUDE_PROJECT_DIR") or daten.get("cwd") or os.getcwd()
+        return None
     from abnahme_stop import pausiert
 
     if pausiert(os.path.join(projekt, ".polier")):
-        sys.exit(0)  # eine Kolonne läuft
+        return None  # eine Kolonne läuft
     from tagebuch import ins_bautagebuch
 
     modus = os.environ.get("POLIER_MODUS", "scharf").lower()
@@ -82,17 +80,49 @@ def main():
         projekt,
         daten,
     )
-    if modus == "schatten":
-        sys.exit(0)
-    antwort = {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
-            "permissionDecisionReason": f"Polier-Agentenbudget: {grund}. Jeder Subagent startet ohne Kontext und "
-            "liest sich neu ein. Lohnt sich nur für Arbeit, die wirklich unabhängig ist.",
-        }
-    }
-    print(json.dumps(antwort))  # ASCII-JSON, egal welche Konsole
+    return None if modus == "schatten" else grund
+
+
+def mit_lageplan(daten, projekt):
+    """Die Eingabe des Aufrufs, den Auftrag um den Lageplan zum Auftrag ergänzt, oder None.
+
+    Nur hier ist der Auftrag eines Subagenten zu sehen, beim SubagentStart nicht. In großen Projekten, die keinen
+    ganzen Lageplan bekommen, wählt lageplan.zum_auftrag deshalb an dieser Stelle die Dateien zum Auftrag.
+    """
+    from sitzungsstart import an
+
+    eingabe = daten.get("tool_input")
+    if not isinstance(eingabe, dict) or not isinstance(eingabe.get("prompt"), str):
+        return None
+    if not (an("POLIER_SUBAGENTEN") and an("POLIER_LAGEPLAN")):
+        return None
+    if str(eingabe.get("subagent_type")).rsplit(":", 1)[-1] == "gutachter":
+        return None  # der Gutachter prüft kalt
+    from lageplan import zum_auftrag
+
+    plan = zum_auftrag(projekt, eingabe["prompt"])
+    return {**eingabe, "prompt": f"{eingabe['prompt']}\n\n{plan}"} if plan else None
+
+
+def main():
+    try:
+        daten = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+        projekt = os.environ.get("CLAUDE_PROJECT_DIR") or daten.get("cwd") or os.getcwd()
+    except (ValueError, AttributeError):
+        sys.exit(0)  # weder Zähler noch Lageplan sind ein Grund, einen Subagenten aufzuhalten
+    antwort = {}
+    grund = rueckfrage(daten, projekt)
+    if grund:
+        antwort["permissionDecision"] = "ask"
+        antwort["permissionDecisionReason"] = (
+            f"Polier-Agentenbudget: {grund}. Jeder Subagent startet ohne Kontext und "
+            "liest sich neu ein. Lohnt sich nur für Arbeit, die wirklich unabhängig ist."
+        )
+    eingabe = mit_lageplan(daten, projekt)
+    if eingabe:
+        antwort["updatedInput"] = eingabe  # ersetzt die ganze Eingabe, deshalb alle Felder
+    if antwort:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **antwort}}))  # ASCII-JSON
     sys.exit(0)
 
 

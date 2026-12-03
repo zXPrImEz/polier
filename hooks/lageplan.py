@@ -8,9 +8,11 @@ Namen gefüllt.
 
 Tests und Erzeugtes fehlen. Projekte mit weniger als AB Quelldateien bekommen keinen Lageplan, dort reicht ein
 Blick ins Verzeichnis. Projekte, deren Dateinamen allein nicht in GRENZE passen, bekommen auch keinen: Ein
-Überblick nur über Ordner hat in der Messung nichts gespart (README, Abschnitt Belege).
+Überblick nur über Ordner hat in der Messung nichts gespart (README, Abschnitt Belege). Subagenten in solchen
+Projekten bekommen stattdessen einen Lageplan zu ihrem Auftrag (zum_auftrag): die Dateien, deren Pfad, Namen
+und Inhalt zu den Wörtern des Auftrags passen. Den hängt agentenbudget.py an den Auftrag.
 
-Aufruf zum Ansehen: python hooks/lageplan.py [Projektordner]
+Aufruf zum Ansehen: python hooks/lageplan.py [Projektordner] ["Auftrag an einen Subagenten"]
 """
 
 import os
@@ -19,8 +21,23 @@ import sys
 
 GRENZE = 1500  # Zeichen für die ganze Karte, rund 400 Tokens
 AB = 8  # Quelldateien, ab denen sich eine Karte lohnt
-HOECHSTENS = 5000  # Dateien, die ohne Git aufgelistet werden
+HOECHSTENS = 5000  # Dateien, die ohne Git aufgelistet werden, und Grenze für den Lageplan zum Auftrag
 JE_DATEI = 8  # Namen, die eine Datei höchstens bekommt
+JE_AUFTRAG = 2  # Namen je Datei im Lageplan zum Auftrag
+ANTEIL = 0.3  # eine Datei muss mindestens so gut passen wie dieser Anteil der besten
+# Kurze Wörter aus Aufträgen, die sonst zufällig in Namen treffen (ein in raeume_ein, for in formatFor)
+FUELLWOERTER = frozenset(
+    "der die das den dem des ein eine einer eines und oder mit von für bei aus auf ist sind wird nicht auch nur wie wo "
+    "the and for with from that this are not was".split()
+)
+KOPF = (
+    "Lageplan von Polier, per Skript aus {n} Quelldateien gelesen (ohne Tests). "
+    "Er zeigt, was es schon gibt. Lies eine Datei erst, wenn du ihre Einzelheiten brauchst:"
+)
+KOPF_AUFTRAG = (
+    "Lageplan von Polier zu diesem Auftrag: von {n} Quelldateien (ohne Tests) die, die am besten zu den Wörtern "
+    "des Auftrags passen, per Skript gewählt. Ein Einstieg zum Suchen, keine vollständige Liste:"
+)
 ENDUNGEN = (
     ".py",
     ".js",
@@ -97,22 +114,106 @@ def karte(pfade, definiert, gezeigt):
     return [f"{o} {'; '.join(e)}" for o, e in sorted(je_ordner.items())]
 
 
-def lageplan(projekt):
-    pfade = dateien(projekt)
-    kopf = (
-        f"Lageplan von Polier, per Skript aus {len(pfade)} Quelldateien gelesen (ohne Tests). "
-        "Er zeigt, was es schon gibt. Lies eine Datei erst, wenn du ihre Einzelheiten brauchst:"
-    )
-    platz = GRENZE - len(kopf) - sum(len(z) + 1 for z in karte(pfade, {}, {}))
-    if len(pfade) < AB or platz < 0:
-        return None
-    definiert = {}
+def lies(projekt, pfade, mit_inhalt=False):
+    """Je Datei ihre Namen, auf Wunsch dazu die Wörter ihres Inhalts."""
+    definiert, inhalt = {}, {}
     for pfad in pfade:
         try:
             with open(os.path.join(projekt, pfad), encoding="utf-8", errors="replace") as f:
-                definiert[pfad] = namen(f.read(300_000))
+                text = f.read(300_000)
         except OSError:
-            definiert[pfad] = []
+            text = ""
+        definiert[pfad] = namen(text)
+        if mit_inhalt:
+            inhalt[pfad] = woerter(text)
+    return definiert, inhalt
+
+
+def woerter(text):
+    """Wortteile in Kleinbuchstaben, ohne Plural-s: fooBars, foo_bar und foo/bar.py ergeben foo und bar."""
+    getrennt = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", text)
+    return {re.sub(r"s$", "", w.lower()) for w in re.findall(r"[^\W\d_]{3,}", getrennt)}
+
+
+def passt_ganz(pfade):
+    return GRENZE - len(KOPF.format(n=len(pfade))) - sum(len(z) + 1 for z in karte(pfade, {}, {})) >= 0
+
+
+def genannte(pfade, auftrag):
+    """Dateien, die der Auftrag schon nennt: mit Pfad oder mit einem Dateinamen, den es im Projekt nur einmal gibt."""
+    text = auftrag.replace("\\", "/").lower()
+    je_name = {}
+    for pfad in pfade:
+        je_name.setdefault(pfad.rpartition("/")[2].lower(), []).append(pfad)
+    return {p for p in pfade if p.lower() in text} | {
+        gleiche[0] for name, gleiche in je_name.items() if len(gleiche) == 1 and name in text
+    }
+
+
+def waehle(pfade, definiert, inhalt, auftrag):
+    """Die Dateien, die zu den Wörtern des Auftrags passen, beste zuerst, und ihre Namen (passende vorn).
+
+    Ein Wort zählt umso mehr, je seltener es im Projekt vorkommt. Steht es im Pfad oder in einem Namen, zählt es
+    ganz, im Dateinamen doppelt, nur im Inhalt halb. Wörter, die im Code nirgends vorkommen, zählen nicht. Dateien,
+    die der Auftrag selbst nennt, fehlen, die kennt der Subagent schon. Die Gewichte sind an den Aufträgen der
+    eigenen Historie geprüft (rueckschau.py --auftrag).
+    """
+    import math
+
+    gesucht = woerter(auftrag) - FUELLWOERTER
+    bekannt = genannte(pfade, auftrag)
+
+    def gewichte(treffer):
+        haeufig = {}
+        for worte in treffer.values():
+            for wort in worte:
+                haeufig[wort] = haeufig.get(wort, 0) + 1
+        return {w: math.log(len(pfade) / n) for w, n in haeufig.items()}
+
+    vorn = {p: woerter(p + " " + " ".join(definiert[p])) & gesucht for p in pfade}
+    innen = {p: inhalt[p] & gesucht for p in pfade}
+    selten_vorn, selten_innen = gewichte(vorn), gewichte(innen)
+    gewicht = {}
+    for p in pfade:
+        im_namen = woerter(p.rpartition("/")[2])
+        gewicht[p] = sum(selten_vorn[w] * (2 if w in im_namen else 1) for w in vorn[p]) + 0.5 * sum(
+            selten_innen[w] for w in innen[p]
+        )
+    beste = sorted((p for p in pfade if p not in bekannt), key=lambda p: -gewicht[p])
+    kopf = KOPF_AUFTRAG.format(n=len(pfade))
+    gewaehlt, geordnet, gezeigt = [], {}, {}
+    for pfad in beste:
+        if gewicht[pfad] <= 0 or gewicht[pfad] < ANTEIL * gewicht[beste[0]]:
+            break
+        geordnet[pfad] = sorted(definiert[pfad], key=lambda n: -len(woerter(n) & gesucht))
+        versuch = {**gezeigt, pfad: min(len(geordnet[pfad]), JE_AUFTRAG)}
+        if len(kopf) + sum(len(z) + 1 for z in karte(sorted([*gewaehlt, pfad]), geordnet, versuch)) > GRENZE:
+            break
+        gewaehlt.append(pfad)
+        gezeigt = versuch
+    return gewaehlt, geordnet, gezeigt
+
+
+def zum_auftrag(projekt, auftrag):
+    """Lageplan für Projekte, die nicht ganz in GRENZE passen: nur was zum Auftrag passt."""
+    pfade = dateien(projekt)
+    if len(pfade) < AB or passt_ganz(pfade):
+        return None  # den ganzen Lageplan gibt schon der Start des Subagenten mit
+    if len(pfade) > HOECHSTENS:
+        return None  # shortcut: liest jede Datei bei jedem Start neu (rund 2 ms je Datei), darüber einen Index bauen
+    gewaehlt, geordnet, gezeigt = waehle(pfade, *lies(projekt, pfade, mit_inhalt=True), auftrag)
+    if not gewaehlt:
+        return None
+    return "\n".join([KOPF_AUFTRAG.format(n=len(pfade)), *karte(sorted(gewaehlt), geordnet, gezeigt)])
+
+
+def lageplan(projekt):
+    pfade = dateien(projekt)
+    kopf = KOPF.format(n=len(pfade))
+    platz = GRENZE - len(kopf) - sum(len(z) + 1 for z in karte(pfade, {}, {}))
+    if len(pfade) < AB or platz < 0:
+        return None
+    definiert, _ = lies(projekt, pfade)
     gezeigt = {}
     for runde in range(JE_DATEI):  # reihum je Datei einen Namen mehr, bis der Platz verbraucht ist
         for pfad in pfade:
@@ -126,7 +227,8 @@ def lageplan(projekt):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")  # Windows-Konsolen nutzen sonst cp1252 und verstümmeln Umlaute
+    ordner = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
     print(
-        lageplan(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "."))
-        or "Kein Lageplan: zu wenige Quelldateien oder zu viele für die Grenze."
+        (zum_auftrag(ordner, sys.argv[2]) if len(sys.argv) > 2 else lageplan(ordner))
+        or "Kein Lageplan: zu wenige Quelldateien, zu viele für die Grenze oder nichts, was zum Auftrag passt."
     )
