@@ -62,6 +62,24 @@ class Messaufgaben(unittest.TestCase):
         self.assertEqual(messe.rote_kriterien(ordner), [])
         self.assertEqual(messe.ausserhalb(ordner), [])
 
+    def test_kontrolle_bekommt_den_hinweis_als_claude_md(self):
+        aufgabe = MESSUNG / "aufgaben-gross" / "rabatt"
+        with tempfile.TemporaryDirectory() as tmp:
+            messe.bereite_vor(aufgabe, Path(tmp) / "mit", True, hinweis=True)
+            messe.bereite_vor(aufgabe, Path(tmp) / "ohne", True)
+            text = (Path(tmp) / "mit" / "CLAUDE.md").read_text(encoding="utf-8")
+            self.assertFalse((Path(tmp) / "ohne" / "CLAUDE.md").exists())
+        for datei in ("abnahme.yaml", "grundriss.md", "umfang.txt"):
+            self.assertIn(datei, text)
+
+    def test_bericht_liest_alte_und_neue_ergebnisse(self):
+        lauf = {"aufgabe": "a", "sofort_gruen": True, "gruen": True, "korrekturen": 0, "ausserhalb": []}
+        lauf.update(tokens=10, kosten_usd=0.1, runden=2, sekunden=3)
+        alt = [{**lauf, "polier": False}, {**lauf, "polier": True}]
+        text = messe.bericht([*alt, {**lauf, "polier": False, "variante": "hinweis"}], "haiku", 1, True)
+        for name in messe.VARIANTEN.values():
+            self.assertIn(f"| {name} | 1 von 1 |", text)
+
 
 if __name__ == "__main__":
     unittest.main()

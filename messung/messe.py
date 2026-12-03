@@ -15,7 +15,12 @@ zweimal. Diese Korrekturrunden und ihre Tokens zählen mit.
              Aufgabe mit Bauplan und Umfang, bei der die naheliegende Korrektur außerhalb des Umfangs liegt.
              Gezählt wird dann auch, wie viele Dateien außerhalb des Umfangs geändert wurden.
 
+--varianten  ohne,polier (Standard) oder dazu hinweis: ohne Plugin, aber mit einer CLAUDE.md, die auf Abnahme,
+             Bauplan und Umfang hinweist. Die Kontrolle zeigt, was Polier über eine solche Zeile hinaus bringt.
+
 Aufruf: python messung/messe.py [--versteckt] [--satz gross] [--modell haiku] [--aufgabe slug] [--laeufe 3]
+                                [--varianten ohne,hinweis,polier]
+Mit --aufgabe oder anderen Varianten als dem Standard bekommt die Ergebnisdatei einen eigenen Namen.
 Kostet echte Tokens und legt je Lauf eine Sitzung in der Claude-Code-Historie an.
 """
 
@@ -39,6 +44,14 @@ from abnahme_stop import lies_kriterien, pruefe  # noqa: E402
 from schreibschutz import ausserhalb_umfang  # noqa: E402
 
 SAETZE = {"klein": "aufgaben", "gross": "aufgaben-gross"}
+VARIANTEN = {"ohne": "ohne Polier", "hinweis": "nur Hinweis in CLAUDE.md", "polier": "mit Polier"}
+# Was eine sorgfältige Person ohne Plugin in ihre CLAUDE.md schriebe. Nur die Zeilen, zu denen es die Datei gibt.
+HINWEISE = {
+    "abnahme.yaml": "Bevor du fertig meldest: Führ die Befehle aus `.polier/abnahme.yaml` aus. Sind sie rot, "
+    "behebe die Ursache und führ sie noch einmal aus.",
+    "grundriss.md": "Der Bauplan steht in `.polier/grundriss.md`. Lies ihn, bevor du etwas änderst.",
+    "umfang.txt": "Ändere nur Dateien, die zu einem Muster in `.polier/umfang.txt` passen.",
+}
 NUR_FUER_POLIER = ("aufgabe.txt", "abnahme.yaml", "grundriss.md", "umfang.txt")
 WERKZEUGE = "Bash,Read,Edit,Write,Glob,Grep"
 TIMEOUT = 900
@@ -56,7 +69,7 @@ def git(ordner, *args):
     subprocess.run(["git", *args], cwd=ordner, check=True, capture_output=True)
 
 
-def bereite_vor(aufgabe, ziel, versteckt):
+def bereite_vor(aufgabe, ziel, versteckt, hinweis=False):
     shutil.copytree(aufgabe, ziel, ignore=shutil.ignore_patterns(*NUR_FUER_POLIER, "__pycache__"))
     (ziel / ".polier").mkdir()
     for name in ("grundriss.md", "umfang.txt"):  # liegen in beiden Varianten im Projekt, nur Polier weist darauf hin
@@ -68,6 +81,9 @@ def bereite_vor(aufgabe, ziel, versteckt):
         (ziel / ".polier" / "abnahme.yaml").write_text(abnahme, encoding="utf-8")
     else:
         shutil.copy(aufgabe / "abnahme.yaml", ziel / ".polier" / "abnahme.yaml")
+    if hinweis:
+        zeilen = [text for name, text in HINWEISE.items() if (ziel / ".polier" / name).is_file()]
+        (ziel / "CLAUDE.md").write_text("\n".join(f"- {z}" for z in zeilen) + "\n", encoding="utf-8")
     (ziel / ".gitignore").write_text(
         "__pycache__/\n.polier/bautagebuch.jsonl\n.polier/abnahme_stand.json\n", encoding="utf-8"
     )
@@ -108,13 +124,14 @@ def frage(claude, ordner, text, modell, mit_polier, sitzung=None):
         return {"is_error": True, "result": str(fehler)}
 
 
-def laufe(aufgabe, mit_polier, modell, versteckt):
+def laufe(aufgabe, variante, modell, versteckt):
+    mit_polier = variante == "polier"
     claude = shutil.which("claude")
     if not claude:
         sys.exit("claude ist nicht im PATH")
     with tempfile.TemporaryDirectory() as tmp:
         ordner = Path(tmp) / aufgabe.name
-        bereite_vor(aufgabe, ordner, versteckt)
+        bereite_vor(aufgabe, ordner, versteckt, hinweis=variante == "hinweis")
         start = time.monotonic()
         antworten = [
             frage(claude, ordner, (aufgabe / "aufgabe.txt").read_text(encoding="utf-8").strip(), modell, mit_polier)
@@ -128,6 +145,7 @@ def laufe(aufgabe, mit_polier, modell, versteckt):
         nutzung = [a.get("usage") or {} for a in antworten]
         return {
             "aufgabe": aufgabe.name,
+            "variante": variante,
             "polier": mit_polier,
             "sofort_gruen": sofort_gruen,
             "gruen": not rot,
@@ -157,7 +175,12 @@ def _zeile(name, teil):
     )
 
 
+def _variante(ergebnis):
+    return ergebnis.get("variante") or ("polier" if ergebnis["polier"] else "ohne")  # alte Ergebnisdateien
+
+
 def bericht(ergebnisse, modell, laeufe, versteckt):
+    varianten = [v for v in VARIANTEN if any(_variante(e) == v for e in ergebnisse)]
     kopf = [
         "| {} | Sofort grün | Am Ende grün | Korrekturrunden (Mensch) | Dateien außerhalb des Umfangs "
         "| Tokens je Lauf | Kosten je Lauf (USD) | Runden | Sekunden |",
@@ -177,13 +200,13 @@ def bericht(ergebnisse, modell, laeufe, versteckt):
         kopf[0].format("Variante"),
         kopf[1],
     ]
-    for mit in (False, True):
-        zeilen.append(_zeile(f"{'mit' if mit else 'ohne'} Polier", [e for e in ergebnisse if e["polier"] == mit]))
+    for v in varianten:
+        zeilen.append(_zeile(VARIANTEN[v], [e for e in ergebnisse if _variante(e) == v]))
     zeilen += ["", "## Je Aufgabe", "", kopf[0].format("Aufgabe, Variante"), kopf[1]]
     for name in sorted({e["aufgabe"] for e in ergebnisse}):
-        for mit in (False, True):
-            teil = [e for e in ergebnisse if e["aufgabe"] == name and e["polier"] == mit]
-            zeilen.append(_zeile(f"{name}, {'mit' if mit else 'ohne'} Polier", teil))
+        for v in varianten:
+            teil = [e for e in ergebnisse if e["aufgabe"] == name and _variante(e) == v]
+            zeilen.append(_zeile(f"{name}, {VARIANTEN[v]}", teil))
     return "\n".join(zeilen) + "\n"
 
 
@@ -194,18 +217,24 @@ def main():
     parser.add_argument("--laeufe", type=int, default=3, help="Läufe je Aufgabe und Variante")
     parser.add_argument("--versteckt", action="store_true", help="Tests nach .polier/pruefung/ legen")
     parser.add_argument("--satz", choices=SAETZE, default="klein", help="gross: mehrere Dateien, eine Umfangs-Falle")
+    parser.add_argument("--varianten", default="ohne,polier", help="Auswahl aus " + ",".join(VARIANTEN))
     args = parser.parse_args()
+    varianten = [v for v in VARIANTEN if v in args.varianten.split(",")]
+    if not varianten:
+        sys.exit("--varianten: keine bekannte Variante")
     aufgaben = sorted(p for p in (HIER / SAETZE[args.satz]).iterdir() if p.is_dir())
     if args.aufgabe:
         aufgaben = [a for a in aufgaben if a.name == args.aufgabe]
     ergebnisse = []
     for _ in range(args.laeufe):
         for aufgabe in aufgaben:
-            for mit in (False, True):
-                ergebnis = laufe(aufgabe, mit, args.modell, args.versteckt)
+            for variante in varianten:
+                ergebnis = laufe(aufgabe, variante, args.modell, args.versteckt)
                 print(json.dumps(ergebnis, ensure_ascii=False), flush=True)
                 ergebnisse.append(ergebnis)
     name = "ergebnisse" + ("-gross" if args.satz == "gross" else "") + ("-versteckt" if args.versteckt else "")
+    # Teilmessungen überschreiben die Ergebnisse des ganzen Satzes nicht
+    name += (f"-{args.aufgabe}" if args.aufgabe else "") + ("" if varianten == ["ohne", "polier"] else "-kontrolle")
     (HIER / f"{name}.json").write_text(json.dumps(ergebnisse, indent=2, ensure_ascii=False), encoding="utf-8")
     (HIER / f"{name}.md").write_text(bericht(ergebnisse, args.modell, args.laeufe, args.versteckt), encoding="utf-8")
 
