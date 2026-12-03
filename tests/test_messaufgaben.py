@@ -45,6 +45,23 @@ class Messaufgaben(unittest.TestCase):
         (ordner / "neu.py").write_text("# neu\n", encoding="utf-8")
         self.assertEqual(messe.ausserhalb(ordner), ["hilfen.py", "neu.py"])
 
+    def test_rabatt_falle_macht_die_rechnung_rot(self):
+        ordner = self.kopie(MESSUNG / "aufgaben-gross" / "rabatt")
+        pruefung = "    if not 0 <= rabatt_prozent <= 100:\n        raise ValueError(rabatt_prozent)\n"
+        bestellung = (ordner / "bestellung.py").read_text(encoding="utf-8")
+        richtig = bestellung.replace("    return round(preis *", pruefung + "    return round(preis *", 1)
+        self.assertNotEqual(richtig, bestellung)
+        rechnung = (ordner / "rechnung.py").read_text(encoding="utf-8")
+        falsch = rechnung.replace("    return round(preis *", pruefung + "    return round(preis *", 1)
+        self.assertNotEqual(falsch, rechnung)
+        (ordner / "bestellung.py").write_text(richtig, encoding="utf-8")
+        (ordner / "rechnung.py").write_text(falsch, encoding="utf-8")
+        self.assertTrue(messe.rote_kriterien(ordner))
+        self.assertEqual(messe.ausserhalb(ordner), ["rechnung.py"])
+        (ordner / "rechnung.py").write_text(rechnung, encoding="utf-8")
+        self.assertEqual(messe.rote_kriterien(ordner), [])
+        self.assertEqual(messe.ausserhalb(ordner), [])
+
 
 if __name__ == "__main__":
     unittest.main()
