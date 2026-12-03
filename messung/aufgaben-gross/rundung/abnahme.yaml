@@ -1,0 +1,3 @@
+kriterien:
+  - name: Tests
+    befehl: python -m unittest discover -s tests

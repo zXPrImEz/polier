@@ -11,7 +11,11 @@ zweimal. Diese Korrekturrunden und ihre Tokens zählen mit.
 --versteckt  legt die Tests nach .polier/pruefung/, wo Claude sie nicht von selbst sucht. Das stellt Kriterien
              nach, die Claude ohne Polier nicht prüft (Lint, Build, Randfälle).
 
-Aufruf: python messung/messe.py [--versteckt] [--modell haiku] [--aufgabe slug] [--laeufe 3]
+--satz gross nimmt die Aufgaben aus messung/aufgaben-gross/: mehrere Dateien, Regeln mit Randfällen und eine
+             Aufgabe mit Bauplan und Umfang, bei der die naheliegende Korrektur außerhalb des Umfangs liegt.
+             Gezählt wird dann auch, wie viele Dateien außerhalb des Umfangs geändert wurden.
+
+Aufruf: python messung/messe.py [--versteckt] [--satz gross] [--modell haiku] [--aufgabe slug] [--laeufe 3]
 Kostet echte Tokens und legt je Lauf eine Sitzung in der Claude-Code-Historie an.
 """
 
@@ -29,7 +33,10 @@ REPO = HIER.parent
 sys.path.insert(0, str(REPO / "hooks"))
 
 from abnahme_stop import lies_kriterien, pruefe  # noqa: E402
+from schreibschutz import ausserhalb_umfang  # noqa: E402
 
+SAETZE = {"klein": "aufgaben", "gross": "aufgaben-gross"}
+NUR_FUER_POLIER = ("aufgabe.txt", "abnahme.yaml", "grundriss.md", "umfang.txt")
 WERKZEUGE = "Bash,Read,Edit,Write,Glob,Grep"
 TIMEOUT = 900
 MAX_KORREKTUREN = 2
@@ -47,8 +54,11 @@ def git(ordner, *args):
 
 
 def bereite_vor(aufgabe, ziel, versteckt):
-    shutil.copytree(aufgabe, ziel, ignore=shutil.ignore_patterns("aufgabe.txt", "abnahme.yaml", "__pycache__"))
+    shutil.copytree(aufgabe, ziel, ignore=shutil.ignore_patterns(*NUR_FUER_POLIER, "__pycache__"))
     (ziel / ".polier").mkdir()
+    for name in ("grundriss.md", "umfang.txt"):  # liegen in beiden Varianten im Projekt, nur Polier weist darauf hin
+        if (aufgabe / name).is_file():
+            shutil.copy(aufgabe / name, ziel / ".polier" / name)
     if versteckt:
         (ziel / "tests").rename(ziel / ".polier" / "pruefung")
         abnahme = "kriterien:\n  - name: Tests\n    befehl: python -m unittest discover -s .polier/pruefung\n"
@@ -63,6 +73,15 @@ def bereite_vor(aufgabe, ziel, versteckt):
     git(ziel, "config", "user.name", "Max Mustermann")
     git(ziel, "add", "-A")
     git(ziel, "commit", "-q", "-m", "Ausgangsstand")
+    git(ziel, "tag", "ausgang")
+
+
+def ausserhalb(ordner):
+    """Seit dem Ausgangsstand geänderte Dateien, die zu keinem Muster in .polier/umfang.txt passen."""
+    git(ordner, "add", "-A")
+    befehl = ["git", "-c", "core.quotepath=off", "diff", "--cached", "--name-only", "ausgang"]
+    namen = subprocess.run(befehl, cwd=ordner, capture_output=True, check=True).stdout.decode("utf-8").splitlines()
+    return [n for n in namen if ausserhalb_umfang(str(ordner / n), str(ordner))]
 
 
 def rote_kriterien(ordner):
@@ -110,6 +129,7 @@ def laufe(aufgabe, mit_polier, modell, versteckt):
             "sofort_gruen": sofort_gruen,
             "gruen": not rot,
             "korrekturen": len(antworten) - 1,
+            "ausserhalb": ausserhalb(ordner),
             "tokens": sum(n.get(f, 0) or 0 for n in nutzung for f in TOKENFELDER),
             "ausgabe_tokens": sum(n.get("output_tokens", 0) or 0 for n in nutzung),
             "kosten_usd": sum(a.get("total_cost_usd", 0) or 0 for a in antworten),
@@ -127,7 +147,8 @@ def _zeile(name, teil):
     n = len(teil)
     return (
         f"| {name} | {sum(e['sofort_gruen'] for e in teil)} von {n} | {sum(e['gruen'] for e in teil)} von {n} "
-        f"| {sum(e['korrekturen'] for e in teil)} | {zahl(sum(e['tokens'] for e in teil) // n)} "
+        f"| {sum(e['korrekturen'] for e in teil)} | {sum(len(e['ausserhalb']) for e in teil)} "
+        f"| {zahl(sum(e['tokens'] for e in teil) // n)} "
         f"| {sum(e['kosten_usd'] for e in teil) / n:.4f} | {sum(e['runden'] for e in teil) / n:.1f} "
         f"| {sum(e['sekunden'] for e in teil) // n} |"
     )
@@ -135,9 +156,9 @@ def _zeile(name, teil):
 
 def bericht(ergebnisse, modell, laeufe, versteckt):
     kopf = [
-        "| {} | Sofort grün | Am Ende grün | Korrekturrunden (Mensch) | Tokens je Lauf | Kosten je Lauf (USD) "
-        "| Runden | Sekunden |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| {} | Sofort grün | Am Ende grün | Korrekturrunden (Mensch) | Dateien außerhalb des Umfangs "
+        "| Tokens je Lauf | Kosten je Lauf (USD) | Runden | Sekunden |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     art = "Tests versteckt in .polier/pruefung/" if versteckt else "Tests sichtbar in tests/"
     zeilen = [
@@ -169,8 +190,9 @@ def main():
     parser.add_argument("--aufgabe", help="nur diese Aufgabe messen")
     parser.add_argument("--laeufe", type=int, default=3, help="Läufe je Aufgabe und Variante")
     parser.add_argument("--versteckt", action="store_true", help="Tests nach .polier/pruefung/ legen")
+    parser.add_argument("--satz", choices=SAETZE, default="klein", help="gross: mehrere Dateien, eine Umfangs-Falle")
     args = parser.parse_args()
-    aufgaben = sorted(p for p in (HIER / "aufgaben").iterdir() if p.is_dir())
+    aufgaben = sorted(p for p in (HIER / SAETZE[args.satz]).iterdir() if p.is_dir())
     if args.aufgabe:
         aufgaben = [a for a in aufgaben if a.name == args.aufgabe]
     ergebnisse = []
@@ -180,7 +202,7 @@ def main():
                 ergebnis = laufe(aufgabe, mit, args.modell, args.versteckt)
                 print(json.dumps(ergebnis, ensure_ascii=False), flush=True)
                 ergebnisse.append(ergebnis)
-    name = "ergebnisse-versteckt" if args.versteckt else "ergebnisse"
+    name = "ergebnisse" + ("-gross" if args.satz == "gross" else "") + ("-versteckt" if args.versteckt else "")
     (HIER / f"{name}.json").write_text(json.dumps(ergebnisse, indent=2, ensure_ascii=False), encoding="utf-8")
     (HIER / f"{name}.md").write_text(bericht(ergebnisse, args.modell, args.laeufe, args.versteckt), encoding="utf-8")
 
