@@ -4,24 +4,31 @@ import os
 import re
 
 from befehl import git, git_unterbefehl
+from sprache import t as _t
 
 NAME = "Geheimnisse"
+NAME_EN = "Secrets"
 URTEIL = "deny"
-AUSWEG = (
+AUSWEG = _t(
     "Schlüssel in eine .env auslagern, die in .gitignore steht, die Datei mit 'git restore --staged <datei>' "
-    "aus dem Commit nehmen und einen schon geleakten Schlüssel beim Anbieter sperren."
+    "aus dem Commit nehmen und einen schon geleakten Schlüssel beim Anbieter sperren.",
+    "Move the key into a .env listed in .gitignore, take the file out of the commit with "
+    "'git restore --staged <file>', and revoke a key that has already leaked with its provider.",
 )
 
 MUSTER = [
-    ("OpenAI- oder Anthropic-Schlüssel", re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}")),
-    ("AWS-Zugangsschlüssel", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
-    ("privater Schlüssel", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
-    ("GitHub-Token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})")),
-    ("GitLab-Token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}")),
-    ("Slack-Token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}")),
-    ("Google-API-Schlüssel", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
-    ("Stripe-Live-Schlüssel", re.compile(r"\b[rs]k_live_[0-9A-Za-z]{20,}")),
-    ("npm-Token", re.compile(r"\bnpm_[A-Za-z0-9]{36}\b")),
+    (
+        _t("OpenAI- oder Anthropic-Schlüssel", "OpenAI or Anthropic key"),
+        re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"),
+    ),
+    (_t("AWS-Zugangsschlüssel", "AWS access key"), re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    (_t("privater Schlüssel", "private key"), re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    (_t("GitHub-Token", "GitHub token"), re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})")),
+    (_t("GitLab-Token", "GitLab token"), re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}")),
+    (_t("Slack-Token", "Slack token"), re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}")),
+    (_t("Google-API-Schlüssel", "Google API key"), re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+    (_t("Stripe-Live-Schlüssel", "Stripe live key"), re.compile(r"\b[rs]k_live_[0-9A-Za-z]{20,}")),
+    (_t("npm-Token", "npm token"), re.compile(r"\bnpm_[A-Za-z0-9]{36}\b")),
 ]
 VORLAGEN = (".example", ".sample", ".template", ".dist", ".defaults")
 SCHLUESSELDATEIEN = {"id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", ".netrc", ".pypirc"}
@@ -33,9 +40,9 @@ MAX_GROESSE = 1024 * 1024
 def heikle_datei(pfad):
     name = pfad.replace("\\", "/").rsplit("/", 1)[-1].lower()
     if name == ".env" or (name.startswith(".env.") and not name.endswith(VORLAGEN)):
-        return ".env-Datei"
+        return _t(".env-Datei", ".env file")
     if name in SCHLUESSELDATEIEN or name.endswith(SCHLUESSELENDUNGEN):
-        return "Schlüsseldatei"
+        return _t("Schlüsseldatei", "key file")
     return None
 
 
@@ -80,11 +87,11 @@ def _scanne(cwd, getrackt, neue_dateien):
     for name in namen:
         art = name and heikle_datei(name)
         if art:
-            return f"{art} {name} soll in den Commit"
+            return _t(f"{art} {name} soll in den Commit", f"{art} {name} is about to be committed")
     for datei, zeile in zeilen:
         for art, muster in MUSTER:
             if muster.search(zeile):
-                return f"{art} in {datei or 'den neuen Zeilen'}"
+                return _t(f"{art} in {datei or 'den neuen Zeilen'}", f"{art} in {datei or 'the new lines'}")
     return None
 
 

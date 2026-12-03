@@ -11,6 +11,8 @@ import json
 import os
 import sys
 
+from sprache import t
+
 
 def letzte_abnahme(ordner):
     """Die Namen der Kriterien, die bei der letzten Abnahme rot waren. Leer, wenn sie grün war oder nie lief."""
@@ -34,15 +36,22 @@ def anweisung(projekt):
     ordner = os.path.join(projekt, ".polier")
     if not os.path.isfile(os.path.join(ordner, "grundriss.md")):
         return None
-    text = (
+    text = t(
         "Dieses Projekt hat einen Bauplan in .polier/grundriss.md und Abnahmekriterien in .polier/abnahme.yaml. "
         "Halte in der Zusammenfassung fest: welche Abläufe und Regeln aus dem Bauplan schon umgesetzt sind und "
         "welche noch fehlen, welche Entscheidungen mit dem Nutzer getroffen wurden, was als Nächstes geplant war "
-        "und welche Dateien dafür wichtig sind (nur Pfade, kein Inhalt)."
+        "und welche Dateien dafür wichtig sind (nur Pfade, kein Inhalt).",
+        "This project has a plan in .polier/grundriss.md and acceptance criteria in .polier/abnahme.yaml. "
+        "In the summary, record which flows and rules from the plan are already implemented and which are still "
+        "missing, which decisions were made with the user, what was planned next, and which files matter for it "
+        "(paths only, no content).",
     )
     rot = letzte_abnahme(ordner)
     if rot:
-        text += f" Bei der letzten Abnahme waren rot: {', '.join(rot[:8])}."
+        text += t(
+            f" Bei der letzten Abnahme waren rot: {', '.join(rot[:8])}.",
+            f" At the last acceptance check these were red: {', '.join(rot[:8])}.",
+        )
     return text
 
 

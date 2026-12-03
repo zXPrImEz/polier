@@ -15,6 +15,8 @@ import json
 import os
 import re
 
+from sprache import t
+
 DATEIWERKZEUGE = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 SHELLWERKZEUGE = {"Bash", "PowerShell"}
 AGENTWERKZEUGE = {"Agent", "Task"}
@@ -207,14 +209,26 @@ def bewerte(nachricht, protokoll, projekt, cwd=None, abnahme_gruen=False, dateie
             if any(position > (letzte_aenderung if frisch else -1) for position in passend):
                 continue
             if passend:
-                funde.append((name, satz[:200], "der passende Befehl lief vor der letzten Code-Änderung", VERALTET))
+                grund = t(
+                    "der passende Befehl lief vor der letzten Code-Änderung",
+                    "the matching command ran before the last code change",
+                )
+                funde.append((name, satz[:200], grund, VERALTET))
             else:
-                funde.append((name, satz[:200], "kein erfolgreicher passender Befehl in dieser Sitzung", FEHLT))
+                grund = t(
+                    "kein erfolgreicher passender Befehl in dieser Sitzung",
+                    "no successful matching command in this session",
+                )
+                funde.append((name, satz[:200], grund, FEHLT))
             erledigt.add(name)
         if dateien and "Datei" not in erledigt and ANGELEGT.search(satz):
             ordner = [o for o in (projekt, cwd) if o]
             fehlend = [d for d in DATEINAME.findall(satz) if not _datei_bekannt(d, ordner, geschrieben)]
             if fehlend:
-                funde.append(("Datei", satz[:200], f"{fehlend[0]} existiert nicht und wurde nicht geschrieben", FEHLT))
+                grund = t(
+                    f"{fehlend[0]} existiert nicht und wurde nicht geschrieben",
+                    f"{fehlend[0]} does not exist and was not written",
+                )
+                funde.append(("Datei", satz[:200], grund, FEHLT))
                 erledigt.add("Datei")
     return funde

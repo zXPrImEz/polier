@@ -20,10 +20,13 @@ Aufruf: python messung/rueckschau.py [--ordner ~/.claude/projects] [--alle]
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import Counter
 from pathlib import Path
+
+os.environ["POLIER_SPRACHE"] = "de"  # die Auswertung liest die deutschen Gründe und berichtet deutsch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
 

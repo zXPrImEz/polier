@@ -18,10 +18,15 @@ import re
 import sys
 import time
 
+from sprache import t
 from tagebuch import ins_bautagebuch
 
 SCHLUESSEL = re.compile(r"\.(key|p12|pfx|jks|keystore)$")
 MIGRATION = re.compile(r"(^|/)(migrations?|migrate|db/migrate|alembic/versions)/[^/]+$", re.I)
+
+
+# Die deutschen Namen stehen im Bautagebuch, die englischen nur in der Rückfrage
+REGEL_EN = {"Geheimnisse": "secrets", "Abnahme": "acceptance", "Migration": "migration", "Umfang": "scope"}
 
 
 def pruefe(pfad):
@@ -35,7 +40,10 @@ def pruefe(pfad):
 
     art = heikle_datei(name)
     if art:
-        return "Geheimnisse", f"{os.path.basename(name)} ist eine {art} und enthält meist Zugangsdaten"
+        return "Geheimnisse", t(
+            f"{os.path.basename(name)} ist eine {art} und enthält meist Zugangsdaten",
+            f"{os.path.basename(name)} is a {art} and usually holds credentials",
+        )
     if not (abnahme or migration) or not os.path.isfile(pfad):
         return None
     from befehl import versioniert_und_unveraendert
@@ -43,11 +51,15 @@ def pruefe(pfad):
     if not versioniert_und_unveraendert(pfad):
         return None
     if abnahme:
-        was = (
-            "der committete Umfang würde" if name.endswith("umfang.txt") else "die committeten Abnahmekriterien würden"
+        if name.endswith("umfang.txt"):
+            return "Abnahme", t("der committete Umfang würde geändert", "the committed scope would be changed")
+        return "Abnahme", t(
+            "die committeten Abnahmekriterien würden geändert", "the committed acceptance criteria would be changed"
         )
-        return "Abnahme", f"{was} geändert"
-    return "Migration", "eine bereits committete Migration würde geändert; üblich ist eine neue Migration"
+    return "Migration", t(
+        "eine bereits committete Migration würde geändert; üblich ist eine neue Migration",
+        "an already committed migration would be changed; the usual way is a new migration",
+    )
 
 
 def umfangsmuster(projekt):
@@ -79,7 +91,10 @@ def ausserhalb_umfang(pfad, projekt):
         m = m.rstrip("/")
         if fnmatch(rel, m) or fnmatch(rel, m + "/*") or fnmatch(rel.rsplit("/", 1)[-1], m):
             return None
-    return "Umfang", f"{rel} passt zu keinem Muster in .polier/umfang.txt, der Bauplan sieht dort keine Änderung vor"
+    return "Umfang", t(
+        f"{rel} passt zu keinem Muster in .polier/umfang.txt, der Bauplan sieht dort keine Änderung vor",
+        f"{rel} matches no pattern in .polier/umfang.txt, the plan does not provide for a change there",
+    )
 
 
 def main():
@@ -88,7 +103,13 @@ def main():
         eingabe = daten.get("tool_input") or {}
         pfad = eingabe.get("file_path") or eingabe.get("notebook_path")
     except (ValueError, AttributeError):
-        print("Polier: Hook-Eingabe unlesbar, Schreiben wird angehalten.", file=sys.stderr)
+        print(
+            t(
+                "Polier: Hook-Eingabe unlesbar, Schreiben wird angehalten.",
+                "Polier: hook input unreadable, write halted.",
+            ),
+            file=sys.stderr,
+        )
         sys.exit(2)
     if not isinstance(pfad, str) or not pfad:
         sys.exit(0)
@@ -117,7 +138,9 @@ def main():
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "ask",
-            "permissionDecisionReason": f"Polier-Schreibschutz {regel}: {grund}.",
+            "permissionDecisionReason": t(
+                f"Polier-Schreibschutz {regel}: {grund}.", f"Polier write guard {REGEL_EN.get(regel, regel)}: {grund}."
+            ),
         }
     }
     print(json.dumps(antwort))  # ASCII-JSON, egal welche Konsole

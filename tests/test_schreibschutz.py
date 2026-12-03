@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+os.environ["POLIER_SPRACHE"] = "de"  # die Tests vergleichen deutsche Texte, auch auf einem englischen System
+
 HOOKS = Path(__file__).resolve().parent.parent / "hooks"
 
 

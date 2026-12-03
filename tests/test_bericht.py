@@ -1,11 +1,14 @@
 """Prüft die Auswertung des Bautagebuchs."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+os.environ["POLIER_SPRACHE"] = "de"  # die Tests vergleichen deutsche Texte, auch auf einem englischen System
 
 SKRIPT = Path(__file__).resolve().parent.parent / "skills" / "bericht" / "bericht.py"
 sys.path.insert(0, str(SKRIPT.parent))
@@ -104,6 +107,30 @@ class Bericht(unittest.TestCase):
                 [sys.executable, str(SKRIPT), ordner, "1"], capture_output=True, text=True, encoding="utf-8"
             )
             self.assertIn("0 Einträge", ergebnis.stdout)  # alles ist älter als ein Tag
+
+    def test_englische_ausgabe_mit_polier_sprache(self):
+        with tempfile.TemporaryDirectory() as ordner:
+            ergebnis = subprocess.run(
+                [sys.executable, str(SKRIPT), ordner],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env={**os.environ, "POLIER_SPRACHE": "en"},
+            )
+            self.assertIn("No Polier log", ergebnis.stdout)
+            (Path(ordner) / ".polier").mkdir()
+            zeilen = [json.dumps(e, ensure_ascii=False) for e in EINTRAEGE]
+            (Path(ordner) / ".polier" / "bautagebuch.jsonl").write_text(chr(10).join(zeilen), encoding="utf-8")
+            ergebnis = subprocess.run(
+                [sys.executable, str(SKRIPT), ordner],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env={**os.environ, "POLIER_SPRACHE": "en"},
+            )
+            self.assertIn("Polier report", ergebnis.stdout)
+            self.assertIn("10 entries", ergebnis.stdout)
+            self.assertIn("Acceptance:", ergebnis.stdout)
 
 
 if __name__ == "__main__":

@@ -1,12 +1,15 @@
 """Prüft das Skizzen-Skript: gültiges, in sich verlinktes HTML aus der JSON-Beschreibung."""
 
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+os.environ["POLIER_SPRACHE"] = "de"  # die Tests vergleichen deutsche Texte, auch auf einem englischen System
 
 SKRIPT = Path(__file__).resolve().parent.parent / "skills" / "skizze" / "skizze.py"
 sys.path.insert(0, str(SKRIPT.parent))
@@ -101,6 +104,24 @@ class Aufruf(unittest.TestCase):
             self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
             self.assertIn("2 Abläufe, 4 Bildschirme, davon 1 Fehlerfälle", ergebnis.stdout)
             self.assertTrue((polier / "skizze.html").read_text(encoding="utf-8").startswith("<!doctype html>"))
+
+    def test_englische_seite_mit_polier_sprache(self):
+        with tempfile.TemporaryDirectory() as ordner:
+            polier = Path(ordner) / ".polier"
+            polier.mkdir()
+            (polier / "skizze.json").write_text(json.dumps(BEISPIEL), encoding="utf-8")
+            ergebnis = subprocess.run(
+                [sys.executable, str(SKRIPT), ordner],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env={**os.environ, "POLIER_SPRACHE": "en"},
+            )
+            self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+            self.assertIn("2 flows, 4 screens, 1 of them error cases", ergebnis.stdout)
+            seite = (polier / "skizze.html").read_text(encoding="utf-8")
+            self.assertIn('<html lang="en">', seite)
+            self.assertIn("Step 1 of", seite)
 
 
 if __name__ == "__main__":

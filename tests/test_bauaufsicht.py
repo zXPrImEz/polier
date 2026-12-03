@@ -24,6 +24,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+os.environ["POLIER_SPRACHE"] = "de"  # die Tests vergleichen deutsche Texte, auch auf einem englischen System
+
 WURZEL = Path(__file__).resolve().parent.parent
 HOOKS = WURZEL / "hooks"
 sys.path.insert(0, str(HOOKS))

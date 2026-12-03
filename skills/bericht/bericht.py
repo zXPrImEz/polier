@@ -13,6 +13,10 @@ import time
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks"))
+
+from sprache import t  # noqa: E402
+
 
 def lade(pfad, tage):
     grenze = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - tage * 86400)) if tage else ""
@@ -40,46 +44,83 @@ def bericht(eintraege):
     abnahmen = [e for e in eintraege if "abnahme" in e]
     belege = [e for e in eintraege if e.get("beleg") == "fehlt"]
     zeiten = sorted(str(e.get("zeit", "")) for e in eintraege if e.get("zeit"))
-    zeitraum = f"{zeiten[0][:10]} bis {zeiten[-1][:10]}" if zeiten else "ohne Zeitangaben"
-    zeilen.append(f"Polier-Bericht, {zeitraum}, {len(eintraege)} Einträge")
+    zeitraum = (
+        t(f"{zeiten[0][:10]} bis {zeiten[-1][:10]}", f"{zeiten[0][:10]} to {zeiten[-1][:10]}")
+        if zeiten
+        else t("ohne Zeitangaben", "no timestamps")
+    )
+    zeilen.append(
+        t(
+            f"Polier-Bericht, {zeitraum}, {len(eintraege)} Einträge",
+            f"Polier report, {zeitraum}, {len(eintraege)} entries",
+        )
+    )
 
     gesperrt = sum(e.get("urteil") == "deny" for e in sperren)
     rest = len(sperren) - gesperrt
-    zeilen.append(f"Bauaufsicht und Schreibschutz: {len(sperren)} Eingriffe ({gesperrt} gesperrt, {rest} Rückfragen)")
+    zeilen.append(
+        t(
+            f"Bauaufsicht und Schreibschutz: {len(sperren)} Eingriffe ({gesperrt} gesperrt, {rest} Rückfragen)",
+            f"Guard and write protection: {len(sperren)} interventions ({gesperrt} blocked, {rest} questions)",
+        )
+    )
     if sperren:
-        zeilen.append("  nach Schranke: " + haeufigste(Counter(str(e["schranke"]) for e in sperren), 6))
-        zeilen.append("  häufigste Gründe: " + haeufigste(Counter(str(e.get("grund", ""))[:70] for e in sperren)))
+        zeilen.append(
+            t("  nach Schranke: ", "  by guard: ") + haeufigste(Counter(str(e["schranke"]) for e in sperren), 6)
+        )
+        zeilen.append(
+            t("  häufigste Gründe: ", "  most common reasons: ")
+            + haeufigste(Counter(str(e.get("grund", ""))[:70] for e in sperren))
+        )
     schatten = sum(e.get("modus") == "schatten" for e in sperren)
     if schatten:
-        zeilen.append(f"  davon {schatten} nur protokolliert (Schattenlauf)")
+        zeilen.append(
+            t(f"  davon {schatten} nur protokolliert (Schattenlauf)", f"  of these {schatten} only logged (shadow run)")
+        )
 
     rot = [e for e in abnahmen if e["abnahme"] == "rot"]
-    zeilen.append(f"Abnahme: {len(abnahmen)} Läufe, {len(abnahmen) - len(rot)} grün, {len(rot)} rot")
+    zeilen.append(
+        t(
+            f"Abnahme: {len(abnahmen)} Läufe, {len(abnahmen) - len(rot)} grün, {len(rot)} rot",
+            f"Acceptance: {len(abnahmen)} runs, {len(abnahmen) - len(rot)} green, {len(rot)} red",
+        )
+    )
     if rot:
-        zeilen.append("  am häufigsten rot: " + haeufigste(Counter(n for e in rot for n in e.get("rot") or [])))
+        zeilen.append(
+            t("  am häufigsten rot: ", "  red most often: ")
+            + haeufigste(Counter(n for e in rot for n in e.get("rot") or []))
+        )
 
-    zeilen.append(f"Aussagen ohne Beleg: {len(belege)}")
+    zeilen.append(t(f"Aussagen ohne Beleg: {len(belege)}", f"Claims without evidence: {len(belege)}"))
     if belege:
-        zeilen.append("  nach Art: " + haeufigste(Counter(str(e.get("art")) for e in belege), 6))
+        zeilen.append(t("  nach Art: ", "  by kind: ") + haeufigste(Counter(str(e.get("art")) for e in belege), 6))
         letzte = belege[-1]
-        zeilen.append(f'  zuletzt: "{str(letzte.get("aussage", ""))[:90]}" ({letzte.get("fehlt", "kein Beleg")})')
+        aussage, fehlt = str(letzte.get("aussage", ""))[:90], letzte.get("fehlt", t("kein Beleg", "no evidence"))
+        zeilen.append(t(f'  zuletzt: "{aussage}" ({fehlt})', f'  latest: "{aussage}" ({fehlt})'))
 
     auffaellig = []
     for befehl, n in Counter(str(e.get("befehl", ""))[:80] for e in sperren if e.get("urteil") == "deny").most_common(
         3
     ):
         if befehl and n >= 2:
-            auffaellig.append(f"{n}× derselbe gesperrte Befehl: {befehl}")
+            auffaellig.append(
+                t(f"{n}× derselbe gesperrte Befehl: {befehl}", f"{n}× the same blocked command: {befehl}")
+            )
     serie = laengste = 0
     for e in abnahmen:
         serie = serie + 1 if e["abnahme"] == "rot" else 0
         laengste = max(laengste, serie)
     if laengste >= 3:
-        auffaellig.append(f"{laengste} rote Abnahmen in Folge: Kriterien oder Aufgabe prüfen")
+        auffaellig.append(
+            t(
+                f"{laengste} rote Abnahmen in Folge: Kriterien oder Aufgabe prüfen",
+                f"{laengste} red acceptance runs in a row: check the criteria or the task",
+            )
+        )
     for art, n in Counter(str(e.get("art")) for e in belege).items():
         if n >= 2:
-            auffaellig.append(f"{n}× Aussage ohne Beleg zu {art}")
-    zeilen.append("Auffällig: " + ("nichts" if not auffaellig else ""))
+            auffaellig.append(t(f"{n}× Aussage ohne Beleg zu {art}", f"{n}× claim without evidence about {art}"))
+    zeilen.append(t("Auffällig: ", "Notable: ") + (t("nichts", "nothing") if not auffaellig else ""))
     zeilen += [f"- {a}" for a in auffaellig]
     return "\n".join(zeilen)
 
@@ -93,7 +134,12 @@ def main():
         tage = 0
     eintraege = lade(projekt / ".polier" / "bautagebuch.jsonl", tage)
     if eintraege is None:
-        print("Kein Bautagebuch: In diesem Projekt hat Polier noch nichts protokolliert.")
+        print(
+            t(
+                "Kein Bautagebuch: In diesem Projekt hat Polier noch nichts protokolliert.",
+                "No Polier log: Polier has not logged anything in this project yet.",
+            )
+        )
     else:
         print(bericht(eintraege))
 

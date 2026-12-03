@@ -3,12 +3,16 @@
 import re
 
 from befehl import basis, lies, ohne_runner, ohne_zeichenketten
+from sprache import t as _t
 
 NAME = "Migration"
+NAME_EN = "Migration"
 URTEIL = "deny"
-AUSWEG = (
+AUSWEG = _t(
     "Eine neue Migration schreiben statt Daten zu löschen; Zurücksetzen nur nach Freigabe durch den Nutzer "
-    "und nur auf einer lokalen Testdatenbank."
+    "und nur auf einer lokalen Testdatenbank.",
+    "Write a new migration instead of deleting data; reset only after the user has approved it "
+    "and only on a local test database.",
 )
 
 # Unterbefehle von Laravel, Rails, Sequelize, TypeORM, Doctrine, Ecto, Redis und Liquibase
@@ -39,7 +43,7 @@ TEXT = {"echo", "printf", "grep", "rg", "ag", "cat", "less", "more", "head", "ta
 TEXT |= {"man", "which", "type", "code", "vim", "nano", "write-host", "write-output", "select-string", "get-content"}
 DB_CLIENTS = {"psql", "pgcli", "mysql", "mycli", "mariadb", "sqlite3", "sqlite", "litecli", "sqlcmd", "duckdb"}
 DB_CLIENTS |= {"clickhouse", "clickhouse-client", "mongosh", "mongo", "cockroach", "cqlsh", "snowsql", "bq", "usql"}
-CODE_LOESCHT = "Code löscht die Datenbank"
+CODE_LOESCHT = _t("Code löscht die Datenbank", "code deletes the database")
 AUSFUEHRUNG = re.compile(r"\.(?:execute\w*|query|exec|run|raw|prepare)\s*\(|\b(?:mysqli?_query|pg_query)\s*\(", re.I)
 DATENBANK = re.compile(
     r"sqlite|psycopg|pymysql|mysql|mariadb|sqlalchemy|asyncpg|duckdb|postgres|knex|prisma|sequelize|mongo|redis"
@@ -49,12 +53,15 @@ DATENBANK = re.compile(
 SQL = [
     (
         re.compile(r"\bdrop\s+(?:table|database|schema|collection|keyspace)\b", re.I),
-        "DROP löscht Tabellen oder Datenbanken",
+        _t("DROP löscht Tabellen oder Datenbanken", "DROP deletes tables or databases"),
     ),
-    (re.compile(r"\btruncate\s+(?:table\s+)?[\w\"`\[]", re.I), "TRUNCATE leert eine Tabelle"),
+    (
+        re.compile(r"\btruncate\s+(?:table\s+)?[\w\"`\[]", re.I),
+        _t("TRUNCATE leert eine Tabelle", "TRUNCATE empties a table"),
+    ),
     (
         re.compile(r"\bdelete\s+from\s+[\w\"`.\[\]]+\s*(?:;|$|[\"')])", re.I | re.M),
-        "DELETE ohne WHERE leert eine Tabelle",
+        _t("DELETE ohne WHERE leert eine Tabelle", "DELETE without WHERE empties a table"),
     ),
     (
         re.compile(r"\.dropDatabase\s*\(|\bdrop_all\s*\(|\.dropCollection\s*\(|\bdb\.\w+\.drop\s*\(", re.I),
@@ -91,29 +98,38 @@ def pruefe_teil(teil):
         return None
     gefahr = GEFAHR & set(al)
     if gefahr:
-        return f"{sorted(gefahr)[0]} löscht Daten in der Datenbank"
+        return _t(
+            f"{sorted(gefahr)[0]} löscht Daten in der Datenbank", f"{sorted(gefahr)[0]} deletes data in the database"
+        )
     if p == "prisma" and (("migrate" in al and "reset" in al) or ({"--force-reset", "--accept-data-loss"} & set(al))):
-        return "prisma setzt die Datenbank zurück oder nimmt Datenverlust in Kauf"
+        return _t(
+            "prisma setzt die Datenbank zurück oder nimmt Datenverlust in Kauf",
+            "prisma resets the database or accepts data loss",
+        )
     if p == "supabase" and "db" in al and "reset" in al:
-        return "supabase db reset löscht die Datenbank"
+        return _t("supabase db reset löscht die Datenbank", "supabase db reset deletes the database")
     if p in ("diesel", "sqlx") and "database" in al and {"reset", "drop"} & set(al):
-        return f"{p} löscht die Datenbank"
+        return _t(f"{p} löscht die Datenbank", f"{p} deletes the database")
     if p == "dotnet" and {"ef", "database", "drop"} <= set(al):
-        return "dotnet ef database drop löscht die Datenbank"
+        return _t("dotnet ef database drop löscht die Datenbank", "dotnet ef database drop deletes the database")
     if p == "drizzle-kit" and (al[:1] == ["drop"] or ("push" in al and "--force" in al)):
-        return "drizzle-kit löscht Tabellen ohne Rückfrage"
+        return _t("drizzle-kit löscht Tabellen ohne Rückfrage", "drizzle-kit deletes tables without confirmation")
     if p in ("alembic", "flask") and "downgrade" in al and "base" in al:
-        return "downgrade base entfernt alle Tabellen"
+        return _t("downgrade base entfernt alle Tabellen", "downgrade base removes all tables")
     if p == "knex" and "migrate:rollback" in al and "--all" in al:
-        return "knex migrate:rollback --all entfernt alle Tabellen"
+        return _t(
+            "knex migrate:rollback --all entfernt alle Tabellen", "knex migrate:rollback --all removes all tables"
+        )
     if (p == "django-admin" or "manage.py" in [basis(a) for a in al]) and {"flush", "reset_db"} & set(al):
-        return "Django flush leert die Datenbank"
+        return _t("Django flush leert die Datenbank", "Django flush empties the database")
     if p == "flyway" and "clean" in al or p == "atlas" and {"schema", "clean"} <= set(al):
-        return f"{p} clean löscht alle Objekte der Datenbank"
+        return _t(f"{p} clean löscht alle Objekte der Datenbank", f"{p} clean deletes all objects in the database")
     if "doctrine:fixtures:load" in al and "--append" not in al:
-        return "doctrine:fixtures:load leert vorher die Datenbank"
+        return _t(
+            "doctrine:fixtures:load leert vorher die Datenbank", "doctrine:fixtures:load empties the database first"
+        )
     if p == "dropdb":
-        return "dropdb löscht eine Datenbank"
+        return _t("dropdb löscht eine Datenbank", "dropdb deletes a database")
     return None
 
 

@@ -11,6 +11,8 @@ import os
 import re
 import sys
 
+from sprache import t
+
 MAX_ZEICHEN = 80_000  # rund 20.000 Tokens; größere Änderungen liest der Gutachter gezielt nach
 MAX_NEUE_DATEI = 400  # Zeilen je neuer Datei
 DEKLARATIONEN = ("requirements.txt", "requirements-dev.txt", "pyproject.toml", "setup.py", "setup.cfg", "Pipfile")
@@ -89,23 +91,40 @@ def schreibe_auftrag(projekt, ausgenommen=(), basis="HEAD"):
     for name in neue:
         zeilen = _lies(os.path.join(projekt, name)).splitlines()
         if "\0" in "".join(zeilen[:5]):
-            stuecke.append(f"diff --git a/{name} b/{name}\nneue Binärdatei\n")
+            stuecke.append(f"diff --git a/{name} b/{name}\n" + t("neue Binärdatei", "new binary file") + "\n")
             continue
-        rest = f"\n+… ({len(zeilen) - MAX_NEUE_DATEI} weitere Zeilen)" if len(zeilen) > MAX_NEUE_DATEI else ""
+        mehr = len(zeilen) - MAX_NEUE_DATEI
+        rest = t(f"\n+… ({mehr} weitere Zeilen)", f"\n+… ({mehr} more lines)") if mehr > 0 else ""
         inhalt = "\n".join("+" + z for z in zeilen[:MAX_NEUE_DATEI])
-        stuecke.append(f"diff --git a/{name} b/{name}\nneue Datei\n--- /dev/null\n+++ b/{name}\n{inhalt}{rest}\n")
+        stuecke.append(
+            f"diff --git a/{name} b/{name}\n"
+            + t("neue Datei", "new file")
+            + f"\n--- /dev/null\n+++ b/{name}\n{inhalt}{rest}\n"
+        )
     alles = "\n".join(s for s in stuecke if s)
     kopf = [
-        "# Änderung für das Polier-Gutachten",
+        t("# Änderung für das Polier-Gutachten", "# Change for the Polier review"),
         "",
         _git(projekt, "status", "--short", "--", ".", *ausgenommen).rstrip(),
     ]
     importe = undeklarierte_importe(alles, projekt)
     if importe:
-        kopf += ["", "Neue Importe, die im Projekt nirgends deklariert sind (prüfen, ob es sie wirklich gibt):"]
+        kopf += [
+            "",
+            t(
+                "Neue Importe, die im Projekt nirgends deklariert sind (prüfen, ob es sie wirklich gibt):",
+                "New imports that are not declared anywhere in the project (check whether they really exist):",
+            ),
+        ]
         kopf += [f"- {i}" for i in importe]
     if len(alles) > MAX_ZEICHEN:
-        kopf += ["", f"Gekürzt auf {MAX_ZEICHEN} Zeichen. Den Rest bei Bedarf mit Read aus den Dateien oben lesen."]
+        kopf += [
+            "",
+            t(
+                f"Gekürzt auf {MAX_ZEICHEN} Zeichen. Den Rest bei Bedarf mit Read aus den Dateien oben lesen.",
+                f"Truncated to {MAX_ZEICHEN} characters. If needed, read the rest from the files above with Read.",
+            ),
+        ]
         alles = alles[:MAX_ZEICHEN]
     ziel = os.path.join(projekt, ".polier", "aenderung.diff")
     with open(ziel, "w", encoding="utf-8", newline="\n") as f:

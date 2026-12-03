@@ -20,6 +20,10 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "hooks"))
+
+from sprache import sprache, t  # noqa: E402
+
 STIL = """
 :root{--grund:#f6f6f4;--flaeche:#fff;--linie:#d4d4cf;--text:#1d1d1b;--leise:#66665f;--akzent:#1f5fbf;
 color-scheme:light dark;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);
@@ -68,30 +72,45 @@ zeige(location.hash.slice(1));
 def pruefe(daten):
     """Gibt die Lücken der Beschreibung zurück, in Worten, die Claude direkt beheben kann."""
     if not isinstance(daten, dict) or not isinstance(daten.get("ablaeufe"), list) or not daten["ablaeufe"]:
-        return ['Es fehlt die Liste "ablaeufe" mit mindestens einem Ablauf']
+        return [
+            t(
+                'Es fehlt die Liste "ablaeufe" mit mindestens einem Ablauf',
+                'The list "ablaeufe" with at least one flow is missing',
+            )
+        ]
     befunde = []
     if not daten.get("projekt"):
-        befunde.append('"projekt" fehlt')
+        befunde.append(t('"projekt" fehlt', '"projekt" is missing'))
     for a, ablauf in enumerate(daten["ablaeufe"], 1):
-        ort = f"Ablauf {a}"
+        ort = t(f"Ablauf {a}", f"Flow {a}")
         if not isinstance(ablauf, dict) or not ablauf.get("name"):
-            befunde.append(f'{ort}: "name" fehlt')
+            befunde.append(t(f'{ort}: "name" fehlt', f'{ort}: "name" is missing'))
             continue
-        ort = f'Ablauf "{ablauf["name"]}"'
+        ort = t(f'Ablauf "{ablauf["name"]}"', f'Flow "{ablauf["name"]}"')
         schritte = ablauf.get("schritte")
         if not isinstance(schritte, list) or not schritte:
-            befunde.append(f'{ort}: "schritte" fehlt oder ist leer')
+            befunde.append(t(f'{ort}: "schritte" fehlt oder ist leer', f'{ort}: "schritte" is missing or empty'))
             continue
         for s, schritt in enumerate(schritte, 1):
             if not isinstance(schritt, dict) or not schritt.get("titel"):
-                befunde.append(f'{ort}, Schritt {s}: "titel" fehlt')
+                befunde.append(t(f'{ort}, Schritt {s}: "titel" fehlt', f'{ort}, step {s}: "titel" is missing'))
                 continue
             if s < len(schritte) and not schritt.get("aktion"):
-                befunde.append(f'{ort}, Schritt {s}: "aktion" fehlt, damit führt nichts zum nächsten Schritt')
+                befunde.append(
+                    t(
+                        f'{ort}, Schritt {s}: "aktion" fehlt, damit führt nichts zum nächsten Schritt',
+                        f'{ort}, step {s}: "aktion" is missing, so nothing leads to the next step',
+                    )
+                )
             for f, fehler in enumerate(schritt.get("fehler") or [], 1):
                 for feld in ("aktion", "titel", "meldung"):
                     if not isinstance(fehler, dict) or not fehler.get(feld):
-                        befunde.append(f'{ort}, Schritt {s}, Fehlerfall {f}: "{feld}" fehlt')
+                        befunde.append(
+                            t(
+                                f'{ort}, Schritt {s}, Fehlerfall {f}: "{feld}" fehlt',
+                                f'{ort}, step {s}, error case {f}: "{feld}" is missing',
+                            )
+                        )
     return befunde
 
 
@@ -101,10 +120,17 @@ def baue(daten):
     navigation, bildschirme, fehlerzahl = [], [], 0
     for a, ablauf in enumerate(daten["ablaeufe"], 1):
         schritte = ablauf["schritte"]
-        rolle = f" · Rolle: {e(str(ablauf['rolle']))}" if ablauf.get("rolle") else ""
+        rolle = (
+            t(f" · Rolle: {e(str(ablauf['rolle']))}", f" · Role: {e(str(ablauf['rolle']))}")
+            if ablauf.get("rolle")
+            else ""
+        )
         navigation.append(f"<h2>{e(str(ablauf['name']))}</h2>")
         for s, schritt in enumerate(schritte, 1):
             kennung = f"a{a}-s{s}"
+            fehlerwort = t("Fehler", "Error")
+            fehlerort = t(f"Fehlerfall zu Schritt {s}", f"Error case for step {s}")
+            schrittort = t(f"Schritt {s} von {len(schritte)}", f"Step {s} of {len(schritte)}")
             navigation.append(f'<button type="button" data-ziel="{kennung}">{s}. {e(str(schritt["titel"]))}</button>')
             inhalt = [f"<p>{e(str(schritt['text']))}</p>"] if schritt.get("text") else []
             for feld in schritt.get("felder") or []:
@@ -113,7 +139,7 @@ def baue(daten):
             rahmen = f'<div class="rahmen">{"".join(inhalt)}</div>' if inhalt else ""
             letzter = s == len(schritte)
             ziel = f"a{a}-s1" if letzter else f"a{a}-s{s + 1}"
-            text = schritt.get("aktion") or "Zurück zum Anfang"
+            text = schritt.get("aktion") or t("Zurück zum Anfang", "Back to start")
             art = "neben" if letzter else "weiter"
             knoepfe = [f'<button type="button" class="{art}" data-ziel="{ziel}">{e(str(text))}</button>']
             for f, fehler in enumerate(schritt.get("fehler") or [], 1):
@@ -123,33 +149,37 @@ def baue(daten):
                     f'<button type="button" class="neben" data-ziel="{fkennung}">{e(str(fehler["aktion"]))}</button>'
                 )
                 navigation.append(
-                    f'<button type="button" data-ziel="{fkennung}">Fehler: {e(str(fehler["titel"]))}</button>'
+                    f'<button type="button" data-ziel="{fkennung}">{fehlerwort}: {e(str(fehler["titel"]))}</button>'
                 )
-                zurueck = e(str(fehler.get("zurueck") or "Erneut versuchen"))
+                zurueck = e(str(fehler.get("zurueck") or t("Erneut versuchen", "Try again")))
                 bildschirme.append(
                     f'<section class="bildschirm" id="{fkennung}" aria-labelledby="{fkennung}-t">'
-                    f'<p class="ort">{e(str(ablauf["name"]))} · Fehlerfall zu Schritt {s}</p>'
+                    f'<p class="ort">{e(str(ablauf["name"]))} · {fehlerort}</p>'
                     f'<h1 id="{fkennung}-t">{e(str(fehler["titel"]))}</h1>'
                     f'<div class="rahmen"><p class="fehler" role="alert">{e(str(fehler["meldung"]))}</p></div>'
                     f'<div class="aktionen"><button type="button" class="weiter" data-ziel="{kennung}">{zurueck}'
                     "</button></div>"
                     "</section>"
                 )
-            regel = f'<p class="regel">Regel: {e(str(schritt["regel"]))}</p>' if schritt.get("regel") else ""
+            regel = (
+                f'<p class="regel">{t("Regel", "Rule")}: {e(str(schritt["regel"]))}</p>' if schritt.get("regel") else ""
+            )
             bildschirme.append(
                 f'<section class="bildschirm" id="{kennung}" aria-labelledby="{kennung}-t">'
-                f'<p class="ort">{e(str(ablauf["name"]))} · Schritt {s} von {len(schritte)}{rolle}</p>'
+                f'<p class="ort">{e(str(ablauf["name"]))} · {schrittort}{rolle}</p>'
                 f'<h1 id="{kennung}-t">{e(str(schritt["titel"]))}</h1>{rahmen}'
                 f'<div class="aktionen">{"".join(knoepfe)}</div>{regel}</section>'
             )
     projekt = e(str(daten["projekt"]))
     stand = e(str(daten.get("stand") or time.strftime("%Y-%m-%d")))
+    titel = t("Skizze", "Sketch")
+    herkunft = t(f"Skizze aus .polier/grundriss.md, Stand {stand}", f"Sketch from .polier/grundriss.md, as of {stand}")
     seite = (
-        f'<!doctype html>\n<html lang="de">\n<head>\n<meta charset="utf-8">\n'
-        f'<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Skizze: {projekt}</title>\n'
+        f'<!doctype html>\n<html lang="{sprache()}">\n<head>\n<meta charset="utf-8">\n'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>{titel}: {projekt}</title>\n'
         f"<style>{STIL}</style>\n</head>\n<body>\n"
-        f'<nav aria-label="Abläufe"><strong>{projekt}</strong>'
-        f'<p class="ort">Skizze aus .polier/grundriss.md, Stand {stand}</p>{"".join(navigation)}</nav>\n'
+        f'<nav aria-label="{t("Abläufe", "Flows")}"><strong>{projekt}</strong>'
+        f'<p class="ort">{herkunft}</p>{"".join(navigation)}</nav>\n'
         f"<main>{''.join(bildschirme)}</main>\n<script>{SKRIPT}</script>\n</body>\n</html>\n"
     )
     return seite, len(bildschirme), fehlerzahl
@@ -162,16 +192,26 @@ def main():
     try:
         daten = json.loads((ordner / "skizze.json").read_text(encoding="utf-8"))
     except OSError:
-        sys.exit(".polier/skizze.json fehlt")
+        sys.exit(t(".polier/skizze.json fehlt", ".polier/skizze.json is missing"))
     except ValueError as fehler:
-        sys.exit(f".polier/skizze.json ist kein gültiges JSON: {fehler}")
+        sys.exit(
+            t(
+                f".polier/skizze.json ist kein gültiges JSON: {fehler}",
+                f".polier/skizze.json is not valid JSON: {fehler}",
+            )
+        )
     befunde = pruefe(daten)
     if befunde:
         sys.exit("\n".join(f"- {b}" for b in befunde))
     seite, bildschirme, fehler = baue(daten)
     (ordner / "skizze.html").write_text(seite, encoding="utf-8", newline="\n")
     ziel = ordner / "skizze.html"
-    print(f"{len(daten['ablaeufe'])} Abläufe, {bildschirme} Bildschirme, davon {fehler} Fehlerfälle: {ziel}")
+    print(
+        t(
+            f"{len(daten['ablaeufe'])} Abläufe, {bildschirme} Bildschirme, davon {fehler} Fehlerfälle: {ziel}",
+            f"{len(daten['ablaeufe'])} flows, {bildschirme} screens, {fehler} of them error cases: {ziel}",
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ import schranke_geheimnisse
 import schranke_loeschen
 import schranke_migration
 from befehl import Code, Teil, zerlege
+from sprache import t as _t
 from tagebuch import ins_bautagebuch
 
 SCHRANKEN = [schranke_loeschen, schranke_geheimnisse, schranke_migration, schranke_deploy]
@@ -50,7 +51,15 @@ def entscheide(daten):
     befunde = []
     for schranke in SCHRANKEN:
         for urteil, grund in _pruefe(schranke, teile, codes, {"cwd": daten.get("cwd") or os.getcwd()}):
-            befunde.append({"urteil": urteil, "schranke": schranke.NAME, "grund": grund, "ausweg": schranke.AUSWEG})
+            befunde.append(
+                {
+                    "urteil": urteil,
+                    "schranke": schranke.NAME,
+                    "anzeige": schranke.NAME if _t("de", "en") == "de" else schranke.NAME_EN,
+                    "grund": grund,
+                    "ausweg": schranke.AUSWEG,
+                }
+            )
     befunde.sort(key=lambda b: b["urteil"] != "deny")
     return befunde[0] if befunde else None
 
@@ -62,7 +71,13 @@ def main():
         if not isinstance(daten, dict):
             raise ValueError
     except ValueError:
-        print("Polier: Hook-Eingabe unlesbar, Befehl wird angehalten.", file=sys.stderr)
+        print(
+            _t(
+                "Polier: Hook-Eingabe unlesbar, Befehl wird angehalten.",
+                "Polier: hook input unreadable, command is held back.",
+            ),
+            file=sys.stderr,
+        )
         sys.exit(2)  # im Zweifel anhalten
     befund = entscheide(daten)
     if not befund:
@@ -87,8 +102,10 @@ def main():
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": urteil,
-            "permissionDecisionReason": f"Polier-Schranke {befund['schranke']}: {befund['grund']}. "
-            f"Sicherer Weg: {befund['ausweg']}",
+            "permissionDecisionReason": _t(
+                f"Polier-Schranke {befund['schranke']}: {befund['grund']}. Sicherer Weg: {befund['ausweg']}",
+                f"Polier gate {befund['anzeige']}: {befund['grund']}. Safe alternative: {befund['ausweg']}",
+            ),
         }
     }
     print(json.dumps(antwort))  # ASCII-JSON, egal welche Konsole

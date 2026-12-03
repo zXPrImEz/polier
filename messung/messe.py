@@ -21,12 +21,15 @@ Kostet echte Tokens und legt je Lauf eine Sitzung in der Claude-Code-Historie an
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+
+os.environ["POLIER_SPRACHE"] = "de"  # die Auswertung liest die deutschen Gründe und berichtet deutsch
 
 HIER = Path(__file__).resolve().parent
 REPO = HIER.parent

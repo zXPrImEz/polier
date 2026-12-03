@@ -1,10 +1,13 @@
 """Prüft die mechanische Statik-Prüfung von Grundriss und Abnahme."""
 
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+os.environ["POLIER_SPRACHE"] = "de"  # die Tests vergleichen deutsche Texte, auch auf einem englischen System
 
 WURZEL = Path(__file__).resolve().parent.parent
 STATIK = WURZEL / "skills" / "statik" / "statik.py"
@@ -46,10 +49,55 @@ Fehlerfälle: Ist das Werkzeug schon verliehen, zeigt die Liste, bei wem.
 | Tests | Regel Doppelverleih | python -m unittest |
 """
 
+ENGLISCHER_GRUNDRISS = """# Plan: Lending list
+
+## Goal
+
+The Doe family sees who has borrowed which tool.
+
+## Roles
+
+| Role | Who is this? | May | May not |
+| --- | --- | --- | --- |
+| Lender | John Doe | create and close entries | see other lists |
+
+## Flows
+
+### Lend a tool
+
+1. John picks the tool.
+2. John enters Jane Doe as borrower.
+3. The list shows the entry with a date.
+
+Error cases: if the tool is already lent, the list shows to whom.
+
+## Rules
+
+- A tool is never lent to two people at once.
+
+## Acceptance
+
+| Criterion | Checks | Command |
+| --- | --- | --- |
+| Tests | Rule double lending | python -m unittest |
+"""
+
 
 class Grundriss(unittest.TestCase):
     def test_guter_grundriss_hat_keine_befunde(self):
         self.assertEqual(pruefe_grundriss(GUTER_GRUNDRISS), [])
+
+    def test_englischer_grundriss_hat_keine_befunde(self):
+        self.assertEqual(pruefe_grundriss(ENGLISCHER_GRUNDRISS), [])
+
+    def test_englischer_grundriss_ohne_regeln_meldet_den_abschnitt(self):
+        text = ENGLISCHER_GRUNDRISS.replace("## Rules", "## Constraints")
+        self.assertTrue(any("'Regeln' fehlt" in b for b in pruefe_grundriss(text)))
+        self.assertIn("'Rules' fehlt", "".join(pruefe_grundriss(text)).replace("'Regeln'", "'Rules'"))
+
+    def test_englische_vorlage_wird_als_vorlage_erkannt(self):
+        vorlage = VORLAGE.with_name("grundriss.en.md").read_text(encoding="utf-8")
+        self.assertTrue(any("Platzhalter" in b for b in pruefe_grundriss(vorlage)))
 
     def test_leere_vorlage_hat_viele_befunde(self):
         befunde = pruefe_grundriss(VORLAGE.read_text(encoding="utf-8"))
@@ -89,6 +137,15 @@ class Abnahme(unittest.TestCase):
             )
         self.assertEqual(ergebnis.returncode, 1)
         self.assertIn("grundriss.md fehlt", ergebnis.stdout)
+
+    def test_englische_ausgabe_mit_polier_sprache(self):
+        with tempfile.TemporaryDirectory() as ordner:
+            umgebung = {**os.environ, "POLIER_SPRACHE": "en"}
+            ergebnis = subprocess.run(
+                [sys.executable, str(STATIK), ordner], capture_output=True, text=True, encoding="utf-8", env=umgebung
+            )
+        self.assertIn("grundriss.md is missing", ergebnis.stdout)
+        self.assertIn("findings", ergebnis.stdout)
 
 
 if __name__ == "__main__":

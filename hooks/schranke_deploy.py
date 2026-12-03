@@ -4,12 +4,15 @@ import os
 import re
 
 from befehl import basis, git_unterbefehl, ohne_runner
+from sprache import t as _t
 
 NAME = "Deploy"
+NAME_EN = "Deploy"
 URTEIL = "ask"
-AUSWEG = (
+AUSWEG = _t(
     "Nur nach ausdrücklicher Freigabe durch den Nutzer ausführen; "
-    "zum Testen eine Vorschau- oder Staging-Umgebung nutzen."
+    "zum Testen eine Vorschau- oder Staging-Umgebung nutzen.",
+    "Run only after the user has explicitly approved it; use a preview or staging environment for testing.",
 )
 
 ALIASE = {"netlify-cli": "netlify", "firebase-tools": "firebase"}
@@ -112,30 +115,33 @@ def pruefe_teil(teil):
     if p in ("ssh", "scp", "rsync", "sftp") and _vertraut(p, args):
         return None
     if p in ("scp", "rsync") and args and _entfernt(args[-1]):
-        return f"{p} überträgt Dateien auf einen anderen Rechner"
+        return _t(f"{p} überträgt Dateien auf einen anderen Rechner", f"{p} copies files to another machine")
     if p == "sftp":
-        return "sftp überträgt Dateien auf einen anderen Rechner"
+        return _t("sftp überträgt Dateien auf einen anderen Rechner", "sftp copies files to another machine")
     if p == "ssh" and _ssh_befehl(args):
-        return "ssh führt einen Befehl auf einem anderen Rechner aus"
+        return _t("ssh führt einen Befehl auf einem anderen Rechner aus", "ssh runs a command on another machine")
     if p == "git":
         sub, rest, _ = git_unterbefehl(w, "")
         ziel = next((a for a in rest if not a.startswith("-")), "")
         if sub == "push" and ziel.lower() in PROD_REMOTES:
-            return f"git push auf das Remote {ziel} veröffentlicht"
+            return _t(f"git push auf das Remote {ziel} veröffentlicht", f"git push to the remote {ziel} publishes")
         return None
     if p == "vercel" and ({"--prod", "--production"} & set(al) or al[:1] in (["promote"], ["rollback"])):
-        return "vercel veröffentlicht in Produktion"
+        return _t("vercel veröffentlicht in Produktion", "vercel deploys to production")
     if p == "netlify" and "deploy" in al and {"--prod", "-p"} & set(al):
-        return "netlify veröffentlicht in Produktion"
+        return _t("netlify veröffentlicht in Produktion", "netlify deploys to production")
     if p == "aws" and ("deploy" in al or (args and args[-1].startswith("s3://") and {"cp", "sync", "mv"} & set(al))):
-        return "aws lädt in die Cloud hoch oder deployt"
+        return _t("aws lädt in die Cloud hoch oder deployt", "aws uploads to the cloud or deploys")
     if p == "gh" and "release" in al and "create" in al:
-        return "gh release create veröffentlicht ein Release"
+        return _t("gh release create veröffentlicht ein Release", "gh release create publishes a release")
     if p == "ansible-playbook":
-        return "ansible-playbook verändert entfernte Rechner"
+        return _t("ansible-playbook verändert entfernte Rechner", "ansible-playbook changes remote machines")
     if p in UNTERBEFEHLE and UNTERBEFEHLE[p] & set(al):
-        return f"{p} {sorted(UNTERBEFEHLE[p] & set(al))[0]} veröffentlicht oder ändert Produktion"
+        befehl = f"{p} {sorted(UNTERBEFEHLE[p] & set(al))[0]}"
+        return _t(f"{befehl} veröffentlicht oder ändert Produktion", f"{befehl} publishes or changes production")
     name = _skriptname(p, al)
     if name and HEIKLE_NAMEN.search(name):
-        return f"{p} {name} startet ein Deploy- oder Release-Skript"
+        return _t(
+            f"{p} {name} startet ein Deploy- oder Release-Skript", f"{p} {name} starts a deploy or release script"
+        )
     return None

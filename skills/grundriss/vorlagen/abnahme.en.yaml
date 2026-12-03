@@ -1,0 +1,12 @@
+# Polier acceptance check: these commands must be green (exit code 0) before Claude may report "done".
+# Format: a list "kriterien", each entry with name, befehl and optionally timeout in seconds (default 300).
+# Only this simple format, no nesting. Comments with # are allowed.
+
+kriterien:
+  - name: Tests
+    befehl: npm test
+  - name: Lint
+    befehl: npm run lint
+  - name: Build
+    befehl: npm run build
+    timeout: 600
