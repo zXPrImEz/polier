@@ -50,19 +50,27 @@ def pruefe(pfad):
     return "Migration", "eine bereits committete Migration würde geändert; üblich ist eine neue Migration"
 
 
+def umfangsmuster(projekt):
+    """Die Muster aus .polier/umfang.txt, leer ohne die Datei."""
+    try:
+        with open(os.path.join(projekt, ".polier", "umfang.txt"), encoding="utf-8") as f:
+            zeilen = [z.strip() for z in f]
+    except OSError:
+        return []
+    return [z[2:] if z.startswith("./") else z for z in zeilen if z and not z.startswith("#")]
+
+
 def ausserhalb_umfang(pfad, projekt):
     """Gibt (regel, grund) zurück, wenn pfad im Projekt liegt, aber zu keinem Muster aus .polier/umfang.txt passt.
 
     Muster wie in .gitignore, eines je Zeile: src/**, tests/, *.md, README.md. Dateien außerhalb des Projekts und
     alles unter .polier/ sind nicht Sache dieser Regel.
     """
+    muster = umfangsmuster(projekt)
     try:
-        with open(os.path.join(projekt, ".polier", "umfang.txt"), encoding="utf-8") as f:
-            zeilen = [z.strip() for z in f]
         rel = os.path.relpath(pfad, projekt).replace("\\", "/")
-    except (OSError, ValueError):
-        return None  # keine Umfangsdatei, oder die Datei liegt auf einem anderen Laufwerk
-    muster = [z[2:] if z.startswith("./") else z for z in zeilen if z and not z.startswith("#")]
+    except ValueError:
+        return None  # die Datei liegt auf einem anderen Laufwerk
     if not muster or rel.startswith(("../", ".polier/")):
         return None
     from fnmatch import fnmatch
