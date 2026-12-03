@@ -59,7 +59,7 @@ def dateien(projekt):
 
     try:
         ausgabe = subprocess.run(
-            ["git", "ls-files", "-co", "--exclude-standard"],
+            ["git", "-c", "core.quotepath=off", "ls-files", "-co", "--exclude-standard"],  # Umlaute unverändert
             cwd=projekt,
             capture_output=True,
             timeout=5,

@@ -55,8 +55,10 @@ class Lageplan(Projekt):
         self.schreibe("kasse/teil0.test.ts", "export function versteckt() {}\n")
         self.schreibe("dist-app/gebaut.js", "function gebaut() {}\n")
         self.schreibe("README.md", "# Kasse\n")
+        self.schreibe("kasse/prüfung.py", "def pruefe():\n    pass\n")
         text = lageplan.lageplan(str(self.projekt))
-        self.assertIn(f"aus {lageplan.AB} Quelldateien", text)
+        self.assertIn(f"aus {lageplan.AB + 1} Quelldateien", text)
+        self.assertIn("prüfung.py (pruefe)", text)
         self.assertIn("kasse/ teil0.py (tue_0, Ding0); teil1.py (tue_1, Ding1)", text)
         for fremd in ("test_kasse", "versteckt", "gebaut", "README"):
             self.assertNotIn(fremd, text)
