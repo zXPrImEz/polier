@@ -1,6 +1,6 @@
 ---
 name: kolonne
-description: Baut unabhängige Lose parallel in eigenen Git-Worktrees und führt sie geprüft zusammen.
+description: Baut unabhängige Lose parallel in Git-Worktrees / Builds independent parts in parallel git worktrees
 disable-model-invocation: true
 argument-hint: "[Anzahl, Standard 3]"
 ---
@@ -59,3 +59,5 @@ Erst wenn alle Subagenten geantwortet haben:
 - Gemergte Worktrees mit `git worktree remove <pfad>` entfernen (nie `--force`), gemergte Zweige mit `git branch -d` löschen. Nicht gemergte bleiben stehen.
 - Ergebnis je Los in `.polier/kolonne.md` eintragen: gemergt, offen oder verworfen, mit Grund.
 - Bericht in höchstens acht Zeilen: welche Lose drin sind, welche nicht und warum, Ergebnis der vollen Abnahme.
+
+Antworte und schreib in der Sprache der Person.

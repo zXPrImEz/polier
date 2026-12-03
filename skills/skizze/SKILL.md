@@ -1,6 +1,6 @@
 ---
 name: skizze
-description: Baut aus .polier/grundriss.md einen klickbaren Ablauf als eine HTML-Datei.
+description: Baut aus dem Bauplan einen klickbaren Ablauf als HTML / Builds a clickable flow as HTML from the plan
 disable-model-invocation: true
 ---
 
@@ -25,3 +25,5 @@ Die Person soll ihre Idee im Browser durchklicken und Lücken sehen, bevor gebau
    - Nur, was im Grundriss steht. Fehlt dort etwas, füll es nicht still auf.
 3. Führe `python3 skizze.py <Projektordner>` aus diesem Skill-Ordner aus (unter Windows `python`). Meldet das Skript Lücken, behebe sie im JSON und starte es erneut.
 4. Antworte in höchstens fünf Zeilen: Pfad zu `.polier/skizze.html`, was die Zusammenfassung des Skripts sagt, und als Fragen die Lücken, die dir im Grundriss aufgefallen sind (Ablauf ohne Ende, Fehlerfall ohne Ausweg, fehlende Rolle). Was die Person daraufhin nennt, kommt zuerst in den Grundriss, dann in die Skizze.
+
+Antworte und schreib in der Sprache der Person.

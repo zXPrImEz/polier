@@ -19,6 +19,8 @@ import os
 import re
 import sys
 
+from sprache import t
+
 GRENZE = 1500  # Zeichen für die ganze Karte, rund 400 Tokens
 AB = 8  # Quelldateien, ab denen sich eine Karte lohnt
 HOECHSTENS = 5000  # Dateien, die ohne Git aufgelistet werden, und Grenze für den Lageplan zum Auftrag
@@ -30,13 +32,17 @@ FUELLWOERTER = frozenset(
     "der die das den dem des ein eine einer eines und oder mit von für bei aus auf ist sind wird nicht auch nur wie wo "
     "the and for with from that this are not was".split()
 )
-KOPF = (
+KOPF = t(
     "Lageplan von Polier, per Skript aus {n} Quelldateien gelesen (ohne Tests). "
-    "Er zeigt, was es schon gibt. Lies eine Datei erst, wenn du ihre Einzelheiten brauchst:"
+    "Er zeigt, was es schon gibt. Lies eine Datei erst, wenn du ihre Einzelheiten brauchst:",
+    "Code map from Polier, read by script from {n} source files (without tests). "
+    "It shows what already exists. Read a file only when you need its details:",
 )
-KOPF_AUFTRAG = (
+KOPF_AUFTRAG = t(
     "Lageplan von Polier zu diesem Auftrag: von {n} Quelldateien (ohne Tests) die, die am besten zu den Wörtern "
-    "des Auftrags passen, per Skript gewählt. Ein Einstieg zum Suchen, keine vollständige Liste:"
+    "des Auftrags passen, per Skript gewählt. Ein Einstieg zum Suchen, keine vollständige Liste:",
+    "Code map from Polier for this brief: of {n} source files (without tests), the ones that best match the words "
+    "of the brief, chosen by script. A starting point for searching, not a complete list:",
 )
 ENDUNGEN = (
     ".py",
@@ -230,5 +236,8 @@ if __name__ == "__main__":
     ordner = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
     print(
         (zum_auftrag(ordner, sys.argv[2]) if len(sys.argv) > 2 else lageplan(ordner))
-        or "Kein Lageplan: zu wenige Quelldateien, zu viele für die Grenze oder nichts, was zum Auftrag passt."
+        or t(
+            "Kein Lageplan: zu wenige Quelldateien, zu viele für die Grenze oder nichts, was zum Auftrag passt.",
+            "No code map: too few source files, too many for the limit, or nothing that matches the brief.",
+        )
     )

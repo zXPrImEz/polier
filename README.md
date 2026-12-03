@@ -1,5 +1,7 @@
 # Polier
 
+[English](README.en.md)
+
 **Der Vorarbeiter für Claude Code: erst der Plan, dann die Aufsicht, am Ende die Abnahme.**
 
 Claude Code baut schnell. Polier sorgt dafür, dass dabei nichts verloren geht und „fertig“ auch fertig heißt:
@@ -90,6 +92,7 @@ In `.claude/settings.json`, unter `env`:
 | `POLIER_LAGEPLAN` | `aus` schaltet den Lageplan ab, auch den zum Auftrag |
 | `POLIER_SUBAGENTEN` | `aus`: Subagenten bekommen beim Start nichts von Polier mit |
 | `POLIER_SUBAGENTEN_MODELL` | `haiku`, `sonnet` oder `opus`: Subagenten ohne Modellangabe starten auf diesem Modell, wenn die Sitzung auf einem teureren läuft. Ohne die Einstellung erben sie das Modell der Sitzung |
+| `POLIER_SPRACHE` | `de` oder `en`: Sprache der Meldungen von Polier. Ohne die Einstellung Deutsch auf einem deutschen System, sonst Englisch |
 
 Den Umfang steuert `.polier/umfang.txt`: je Zeile ein Muster wie `src/`, `tests/` oder `package*.json`. Ohne die Datei gibt es keine Umfangsprüfung.
 
@@ -149,6 +152,7 @@ Polier ist eine Leitplanke, kein Tresor.
 - `POLIER_SUBAGENTEN_MODELL` gilt für die Typen `general-purpose`, `Explore` und `Plan`. Agenten aus Plugins behalten ihr eigenes Modell.
 - Die Abnahme ist so gut wie ihre Kriterien. `/polier:statik` findet Kriterien, die immer grün sind.
 - Die Belegprüfung sieht nur Befehle der Hauptsitzung. Was ein Subagent oder ein Hintergrundlauf geprüft hat, kann sie nicht belegen und bleibt dann still. Ob eine Aussage inhaltlich stimmt, prüft sie nicht.
+- Die Messskripte unter `messung/` und die Texte der Skills selbst sind deutsch. Claude antwortet trotzdem in der Sprache der Person.
 
 ## Voraussetzungen
 
@@ -171,7 +175,7 @@ Jeder Fehlalarm und jede gefundene Lücke wird ein neuer Fall in `tests/faelle_<
 
 ## Stand
 
-Version 1.7. Bauaufsicht, Schreibschutz, Umfang, Agentenbudget, Komprimierung, Stand, Lageplan (ganz und zum Auftrag), Subagenten-Kontext, Modellwahl für Subagenten, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
+Version 1.8. Deutsch und Englisch. Bauaufsicht, Schreibschutz, Umfang, Agentenbudget, Komprimierung, Stand, Lageplan (ganz und zum Auftrag), Subagenten-Kontext, Modellwahl für Subagenten, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
 
 ## In English
 

@@ -1,6 +1,6 @@
 ---
 name: grundriss
-description: Klärt eine Idee und schreibt Bauplan und prüfbare Abnahmekriterien nach .polier/. Nutzen, bevor etwas Neues gebaut wird.
+description: Klärt eine Idee und schreibt Bauplan und prüfbare Abnahmekriterien nach .polier/, bevor etwas Neues gebaut wird / Clarifies an idea and writes plan and acceptance criteria before something new is built
 ---
 
 # Grundriss
@@ -34,3 +34,7 @@ Du klärst eine Idee, bevor gebaut wird. Am Ende stehen `.polier/grundriss.md` (
 6. **Bestätigen lassen.** Höchstens zehn Zeilen: Ziel in einem Satz, die Abläufe, die Regeln, die Abnahmebefehle. Frag, ob gebaut werden soll. Nach dem Ja lösch als Erstes `.polier/grundriss.entwurf`, dann bau.
 
 Kein Code vor dem Ja. Kriterien später nie abschwächen, um sie grün zu bekommen: Will die Person sie ändern, ändert sich der Bauplan mit. Beispielnamen immer neutral (Max Mustermann).
+
+Schreibt die Person Englisch, nimm die Vorlagen `vorlagen/grundriss.en.md` und `vorlagen/abnahme.en.yaml`.
+
+Antworte und schreib in der Sprache der Person.

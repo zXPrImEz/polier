@@ -12,9 +12,12 @@ Aufruf: python messung/betrieb.py [--ordner ~/.claude/projects] [--tage 14] [Pro
 
 import argparse
 import json
+import os
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+
+os.environ["POLIER_SPRACHE"] = "de"  # die Auswertung liest die deutschen Gründe und berichtet deutsch
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "skills" / "bericht"))

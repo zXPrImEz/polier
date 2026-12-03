@@ -20,6 +20,8 @@ import os
 import sys
 import time
 
+from sprache import t
+
 GRENZE = 10
 WERKZEUGE = ("Agent", "Task")
 STUFEN = ("haiku", "sonnet", "opus", "fable")  # billig nach teuer
@@ -71,7 +73,10 @@ def rueckfrage(daten, projekt):
     from tagebuch import ins_bautagebuch
 
     modus = os.environ.get("POLIER_MODUS", "scharf").lower()
-    grund = f"das wäre Subagent Nummer {nummer} in dieser Sitzung"
+    grund = t(
+        f"das wäre Subagent Nummer {nummer} in dieser Sitzung",
+        f"this would be subagent number {nummer} in this session",
+    )
     ins_bautagebuch(
         {
             "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -150,9 +155,11 @@ def main():
     grund = rueckfrage(daten, projekt)
     if grund:
         antwort["permissionDecision"] = "ask"
-        antwort["permissionDecisionReason"] = (
+        antwort["permissionDecisionReason"] = t(
             f"Polier-Agentenbudget: {grund}. Jeder Subagent startet ohne Kontext und "
-            "liest sich neu ein. Lohnt sich nur für Arbeit, die wirklich unabhängig ist."
+            "liest sich neu ein. Lohnt sich nur für Arbeit, die wirklich unabhängig ist.",
+            f"Polier subagent budget: {grund}. Every subagent starts without context and "
+            "reads up from scratch. Only worth it for work that is truly independent.",
         )
     eingabe = mit_lageplan(daten, projekt)
     modell = wunschmodell(daten)

@@ -20,6 +20,8 @@ import re
 import sys
 import time
 
+from sprache import t
+
 GRENZE = 1500  # Zeichen für den ganzen Stand, rund 400 Tokens
 JE_DATEI = 600
 JE_ABSCHNITT = 6  # Zeilen
@@ -104,7 +106,9 @@ def letzte_arbeit(projekt):
 
 def alter(sekunden):
     tage = int(sekunden // TAG)
-    return "heute" if tage < 1 else "gestern" if tage == 1 else f"vor {tage} Tagen"
+    if tage < 1:
+        return t("heute", "today")
+    return t("gestern", "yesterday") if tage == 1 else t(f"vor {tage} Tagen", f"{tage} days ago")
 
 
 def stand(projekt, jetzt=None):
@@ -127,14 +131,21 @@ def stand(projekt, jetzt=None):
         ueberholt = bool(arbeit and arbeit - geaendert > 14 * TAG)
         punkte += 2 * notiz + (3 if seit < 7 * TAG else 1 if seit < 30 * TAG else 0) - 3 * ueberholt
         funde.append((-punkte, seit, pfad, zeilen, ueberholt))
-    kopf = "Stand laut Notizen, von Polier zusammengestellt. Kann veraltet sein, Einzelheiten stehen in den Dateien:"
+    kopf = t(
+        "Stand laut Notizen, von Polier zusammengestellt. Kann veraltet sein, Einzelheiten stehen in den Dateien:",
+        "Project status according to notes, compiled by Polier. May be outdated, details are in the files:",
+    )
     teile, platz = [], GRENZE - len(kopf)
     for _, seit, pfad, zeilen, ueberholt in sorted(funde)[:3]:
         try:
             name = os.path.relpath(pfad, projekt).replace("\\", "/")
         except ValueError:  # anderes Laufwerk
             name = pfad
-        wann = f"geändert {alter(seit)}" + (", danach wurde am Projekt weitergearbeitet" if ueberholt else "")
+        wann = t(f"geändert {alter(seit)}", f"changed {alter(seit)}") + (
+            t(", danach wurde am Projekt weitergearbeitet", ", the project was worked on after that")
+            if ueberholt
+            else ""
+        )
         block = f"{pfad if name.startswith('../') else name} ({wann}):\n" + "\n".join(zeilen)
         if len(block) > min(JE_DATEI, platz):
             block = block[: min(JE_DATEI, platz)].rsplit("\n", 1)[0]  # an einer Zeilengrenze kürzen
@@ -145,10 +156,15 @@ def stand(projekt, jetzt=None):
 
     rot = letzte_abnahme(os.path.join(projekt, ".polier"))
     if rot:
-        teile.append(f"Letzte Abnahme rot: {', '.join(rot[:8])}.")
+        teile.append(
+            t(f"Letzte Abnahme rot: {', '.join(rot[:8])}.", f"Last acceptance check red: {', '.join(rot[:8])}.")
+        )
     return "\n".join([kopf, *teile]) if teile else None
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")  # Windows-Konsolen nutzen sonst cp1252 und verstümmeln Umlaute
-    print(stand(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")) or "Keine Notizen mit Stand gefunden.")
+    print(
+        stand(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "."))
+        or t("Keine Notizen mit Stand gefunden.", "No notes with a project status found.")
+    )

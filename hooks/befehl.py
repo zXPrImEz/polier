@@ -11,6 +11,8 @@ import os
 import re
 import shlex
 
+from sprache import t as _t
+
 MAX_TIEFE = 4
 MAX_DATEI = 512 * 1024
 
@@ -317,7 +319,7 @@ def zerlege_zeile(text):
 def zerlege(befehl, kontext, tiefe=0, herkunft=""):
     """Liefert alle Teile (Teil) und eingebetteten Code (Code) eines Befehls, rekursiv."""
     if tiefe > MAX_TIEFE:
-        yield Teil(befehl, None, "", kontext["cwd"], herkunft="zu tief verschachtelt")
+        yield Teil(befehl, None, "", kontext["cwd"], herkunft=_t("zu tief verschachtelt", "nested too deeply"))
         return
     koerper = []
 
@@ -409,7 +411,13 @@ def _innere(teil, kontext, tiefe):
         c = next((i for i, a in enumerate(args) if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", a)), None)
         datei = next((a for a in args if not a.startswith("-") and not umleitung(a)), None)
         if c is not None and c + 1 < len(args) and args[c + 1].lstrip().startswith(("$(", "`")):
-            yield Teil(teil.roh, None, p, kontext["cwd"], herkunft="Befehl entsteht erst beim Ausführen")
+            yield Teil(
+                teil.roh,
+                None,
+                p,
+                kontext["cwd"],
+                herkunft=_t("Befehl entsteht erst beim Ausführen", "command is only built at run time"),
+            )
         elif c is not None and c + 1 < len(args):
             yield from zerlege(args[c + 1], kontext, tiefe + 1, teil.herkunft)
         elif datei:
@@ -454,7 +462,13 @@ def _powershell(args, kontext, tiefe, teil):
             try:
                 klar = base64.b64decode(rest[0]).decode("utf-16-le")
             except ValueError:  # binascii.Error ist ein ValueError
-                yield Teil(teil.roh, None, teil.prog, kontext["cwd"], herkunft="unlesbarer -EncodedCommand")
+                yield Teil(
+                    teil.roh,
+                    None,
+                    teil.prog,
+                    kontext["cwd"],
+                    herkunft=_t("unlesbarer -EncodedCommand", "unreadable -EncodedCommand"),
+                )
                 return
             yield from zerlege(klar.replace("\\", "/"), kontext, tiefe + 1, teil.herkunft)
             return

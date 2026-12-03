@@ -13,6 +13,7 @@ import re
 import sys
 import time
 
+from sprache import t
 from tagebuch import ins_bautagebuch
 
 MAX_VERSUCHE = 3
@@ -53,19 +54,31 @@ def lies_kriterien(text):
             kriterien.append(aktuell)
             eintrag = eintrag[2:].strip()
         if aktuell is None or ":" not in eintrag:
-            raise Unlesbar(f"Zeile {nummer} passt nicht zum Format: {zeile.strip()}")
-        schluessel, wert = (t.strip() for t in eintrag.split(":", 1))
+            raise Unlesbar(
+                t(
+                    f"Zeile {nummer} passt nicht zum Format: {zeile.strip()}",
+                    f"Line {nummer} does not match the format: {zeile.strip()}",
+                )
+            )
+        schluessel, wert = (teil.strip() for teil in eintrag.split(":", 1))
         if len(wert) >= 2 and wert[0] == wert[-1] and wert[0] in "'\"":
             wert = wert[1:-1]
         aktuell[schluessel] = wert
     for k in kriterien:
         if not k.get("befehl"):
-            raise Unlesbar(f"Kriterium {k.get('name', '?')} hat keinen befehl")
+            raise Unlesbar(
+                t(
+                    f"Kriterium {k.get('name', '?')} hat keinen befehl",
+                    f"Criterion {k.get('name', '?')} has no befehl",
+                )
+            )
         k.setdefault("name", k["befehl"])
         try:
             k["timeout"] = int(k.get("timeout", STANDARD_TIMEOUT))
         except ValueError as fehler:
-            raise Unlesbar(f"timeout von {k['name']} ist keine Zahl") from fehler
+            raise Unlesbar(
+                t(f"timeout von {k['name']} ist keine Zahl", f"timeout of {k['name']} is not a number")
+            ) from fehler
     return kriterien
 
 
@@ -151,7 +164,10 @@ def pruefe(kriterium, projekt):
             kriterium["befehl"], shell=True, cwd=projekt, capture_output=True, timeout=kriterium["timeout"]
         )
     except subprocess.TimeoutExpired:
-        return False, f"nach {kriterium['timeout']} Sekunden abgebrochen"
+        return False, t(
+            f"nach {kriterium['timeout']} Sekunden abgebrochen",
+            f"aborted after {kriterium['timeout']} seconds",
+        )
     except OSError as fehler:
         return False, str(fehler)
     ausgabe = (r.stdout + r.stderr).decode("utf-8", "replace").strip().splitlines()
@@ -174,8 +190,9 @@ def fasse_zusammen(rot):
         f"- {', '.join(namen)}:\n" + "\n".join(ausgabe.splitlines()[-KURZ_ZEILEN:])
         for ausgabe, namen in gruppen.items()
     )
-    return (
-        kurz[:MAX_ZEICHEN] + "\n\n(gekürzt: für die volle Ausgabe den Befehl aus .polier/abnahme.yaml selbst ausführen)"
+    return kurz[:MAX_ZEICHEN] + t(
+        "\n\n(gekürzt: für die volle Ausgabe den Befehl aus .polier/abnahme.yaml selbst ausführen)",
+        "\n\n(truncated: run the command from .polier/abnahme.yaml yourself for the full output)",
     )
 
 
@@ -263,14 +280,23 @@ def entscheide(daten, projekt):
         liste = fasse_zusammen(rot)
         if versuch > MAX_VERSUCHE:
             return {
-                "systemMessage": f"Polier-Abnahme ist nach {MAX_VERSUCHE} Versuchen noch rot "
-                f"({', '.join(k['name'] for k, _ in rot)}). Bitte selbst entscheiden, wie es weitergeht."
+                "systemMessage": t(
+                    f"Polier-Abnahme ist nach {MAX_VERSUCHE} Versuchen noch rot "
+                    f"({', '.join(k['name'] for k, _ in rot)}). Bitte selbst entscheiden, wie es weitergeht.",
+                    f"Polier acceptance check is still red after {MAX_VERSUCHE} attempts "
+                    f"({', '.join(k['name'] for k, _ in rot)}). Please decide how to proceed.",
+                )
             }
         return {
             "decision": "block",
-            "reason": f"Polier-Abnahme rot (Versuch {versuch} von {MAX_VERSUCHE}). Diese Kriterien aus "
-            f".polier/abnahme.yaml sind nicht erfüllt:\n\n{liste}\n\nBehebe die Ursache und melde erst danach, "
-            "dass die Aufgabe fertig ist. Ändere die Kriterien nicht, um sie grün zu bekommen.",
+            "reason": t(
+                f"Polier-Abnahme rot (Versuch {versuch} von {MAX_VERSUCHE}). Diese Kriterien aus "
+                f".polier/abnahme.yaml sind nicht erfüllt:\n\n{liste}\n\nBehebe die Ursache und melde erst danach, "
+                "dass die Aufgabe fertig ist. Ändere die Kriterien nicht, um sie grün zu bekommen.",
+                f"Polier acceptance check red (attempt {versuch} of {MAX_VERSUCHE}). These criteria from "
+                f".polier/abnahme.yaml are not met:\n\n{liste}\n\nFix the cause and only then report the task "
+                "as done. Do not change the criteria to turn them green.",
+            ),
         }
 
     stand["gruen"] = fp
@@ -286,13 +312,23 @@ def entscheide(daten, projekt):
         datei = auftrag.schreibe_auftrag(projekt, OHNE_PROTOKOLL[1:], basis)
         return {
             "decision": "block",
-            "reason": "Polier-Abnahme grün. Die Änderung ist groß, deshalb vor der Fertigmeldung einmal den "
-            f"Subagenten 'gutachter' starten, nur mit dem Auftrag: \"Prüfe {datei} gegen .polier/grundriss.md.\" "
-            "Gib ihm keine Zusammenfassung des Gesprächs mit. Behebe, was er als Fehler meldet.",
+            "reason": t(
+                "Polier-Abnahme grün. Die Änderung ist groß, deshalb vor der Fertigmeldung einmal den "
+                f"Subagenten 'gutachter' starten, nur mit dem Auftrag: \"Prüfe {datei} gegen .polier/grundriss.md.\" "
+                "Gib ihm keine Zusammenfassung des Gesprächs mit. Behebe, was er als Fehler meldet.",
+                "Polier acceptance check green. The change is large, so start the subagent 'gutachter' once before "
+                f'reporting done, with only this brief: "Review {datei} against .polier/grundriss.md." '
+                "Do not give it a summary of the conversation. Fix what it reports as an error.",
+            ),
         }
     speichere_stand(stand_pfad, stand)
     daten["abnahme_gruen"] = True
-    return {"systemMessage": f"Polier-Abnahme grün: {len(kriterien)} von {len(kriterien)} Kriterien erfüllt."}
+    return {
+        "systemMessage": t(
+            f"Polier-Abnahme grün: {len(kriterien)} von {len(kriterien)} Kriterien erfüllt.",
+            f"Polier acceptance check green: {len(kriterien)} of {len(kriterien)} criteria met.",
+        )
+    }
 
 
 def mit_belegen(daten, projekt, antwort):
@@ -346,15 +382,23 @@ def mit_belegen(daten, projekt, antwort):
         return antwort
     if strenge != "sperren" or sitzung in stand.get("belege", []):
         kurz = "; ".join(f"{art} ({fehlt})" for art, _, fehlt, _ in harte)
-        text = f"{(antwort or {}).get('systemMessage', '')} Polier: Aussage ohne Beleg: {kurz}.".strip()
+        text = (
+            f"{(antwort or {}).get('systemMessage', '')} "
+            + t(f"Polier: Aussage ohne Beleg: {kurz}.", f"Polier: claim without evidence: {kurz}.")
+        ).strip()
         return {"systemMessage": text}
     stand.setdefault("belege", []).append(sitzung)
     speichere_stand(stand_pfad, stand)
     liste = "\n".join(f'- {art}: "{satz}" ({fehlt})' for art, satz, fehlt, _ in harte)
     return {
         "decision": "block",
-        "reason": f"Polier-Belege: Für diese Aussagen gibt es keinen Beleg:\n{liste}\n\nFühre den passenden "
-        "Befehl aus und nenne sein Ergebnis, oder korrigiere die Aussage. Behaupte nichts, was du nicht geprüft hast.",
+        "reason": t(
+            f"Polier-Belege: Für diese Aussagen gibt es keinen Beleg:\n{liste}\n\nFühre den passenden "
+            "Befehl aus und nenne sein Ergebnis, oder korrigiere die Aussage. "
+            "Behaupte nichts, was du nicht geprüft hast.",
+            f"Polier evidence: there is no evidence for these claims:\n{liste}\n\nRun the matching "
+            "command and state its result, or correct the claim. Do not claim anything you have not verified.",
+        ),
     }
 
 

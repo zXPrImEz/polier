@@ -1,6 +1,6 @@
 ---
 name: statik
-description: Prüft Bauplan und Abnahmekriterien in .polier/ auf Lücken und Widersprüche.
+description: Prüft Bauplan und Abnahmekriterien auf Lücken / Checks the plan and criteria for gaps
 disable-model-invocation: true
 ---
 
@@ -21,3 +21,5 @@ Du prüfst, ob der Bauplan trägt, bevor darauf gebaut wird. Du änderst nichts,
 3. **Bericht.** Höchstens zehn Befunde, die schwersten zuerst, je zwei Zeilen: wo es steht und warum es beim Bauen Ärger macht, dann ein konkreter Vorschlag. Letzte Zeile: "Trägt" oder "Trägt nicht, N Befunde". Keine Einleitung.
 
 4. **Nachbessern nur mit Zustimmung.** Frag, welche Vorschläge du übernehmen sollst. Kriterien werden dabei nie schwächer, nur genauer.
+
+Antworte und schreib in der Sprache der Person.

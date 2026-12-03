@@ -23,12 +23,16 @@ from befehl import (
     setze_ein,
     umleitung,
 )
+from sprache import t as _t
 
 NAME = "Löschen"
+NAME_EN = "Delete"
 URTEIL = "deny"
-AUSWEG = (
+AUSWEG = _t(
     "Ungesicherte Arbeit erst committen oder mit 'git stash -u' sichern, dann ist der Befehl erlaubt. "
-    "Sonst einzelne Dateien benennen oder den Nutzer fragen."
+    "Sonst einzelne Dateien benennen oder den Nutzer fragen.",
+    "Commit uncommitted work first or save it with 'git stash -u', then the command is allowed. "
+    "Otherwise name individual files or ask the user.",
 )
 
 # Die Rückschau stellt das ab: dort fehlen Ziele nur, weil sie längst gelöscht sind.
@@ -53,25 +57,49 @@ DATEN = re.compile(
 )
 
 CODE = {
-    "python": [(re.compile(r"\b(?:rmtree|removedirs)\s*\("), "Python-Code löscht ganze Ordner")],
+    "python": [
+        (
+            re.compile(r"\b(?:rmtree|removedirs)\s*\("),
+            _t("Python-Code löscht ganze Ordner", "Python code deletes whole folders"),
+        )
+    ],
     "js": [
         (
             re.compile(r"\b(?:rm|rmdir)(?:Sync)?\s*\([^)]*recursive\s*:\s*true", re.S),
-            "Node-Code löscht Ordner rekursiv",
+            _t("Node-Code löscht Ordner rekursiv", "Node code deletes folders recursively"),
         ),
-        (re.compile(r"\b(?:rimraf|removeSync|emptyDirSync|emptyDir)\s*\("), "Node-Code löscht ganze Ordner"),
+        (
+            re.compile(r"\b(?:rimraf|removeSync|emptyDirSync|emptyDir)\s*\("),
+            _t("Node-Code löscht ganze Ordner", "Node code deletes whole folders"),
+        ),
     ],
-    "ruby": [(re.compile(r"\bFileUtils\.(?:rm_rf|rm_r|remove_dir|remove_entry)"), "Ruby-Code löscht ganze Ordner")],
-    "perl": [(re.compile(r"\b(?:rmtree|remove_tree)\b"), "Perl-Code löscht ganze Ordner")],
+    "ruby": [
+        (
+            re.compile(r"\bFileUtils\.(?:rm_rf|rm_r|remove_dir|remove_entry)"),
+            _t("Ruby-Code löscht ganze Ordner", "Ruby code deletes whole folders"),
+        )
+    ],
+    "perl": [
+        (
+            re.compile(r"\b(?:rmtree|remove_tree)\b"),
+            _t("Perl-Code löscht ganze Ordner", "Perl code deletes whole folders"),
+        )
+    ],
 }
 STARTET_BEFEHLE = re.compile(r"\b(?:system|popen|subprocess|exec\w*|spawn\w*|run|shell_exec|passthru)\b|\$\(|`")
 CODE_ALLE = [
-    (re.compile(r"\brm\s+-[a-zA-Z]*[rR]|['\"]rm['\"]\s*,\s*['\"]-[a-zA-Z]*[rR]"), "Code ruft rm -r auf"),
+    (
+        re.compile(r"\brm\s+-[a-zA-Z]*[rR]|['\"]rm['\"]\s*,\s*['\"]-[a-zA-Z]*[rR]"),
+        _t("Code ruft rm -r auf", "code calls rm -r"),
+    ),
     (
         re.compile(r"\bgit['\",\s]+(?:reset['\",\s]+--hard|clean['\",\s]+-[a-zA-Z]*f|push['\",\s]+(?:-f|--force)\b)"),
-        "Code ruft ein zerstörerisches git-Kommando auf",
+        _t("Code ruft ein zerstörerisches git-Kommando auf", "code calls a destructive git command"),
     ),
-    (re.compile(r"Remove-Item[^\n;]*\s-r", re.I), "Code löscht mit Remove-Item rekursiv"),
+    (
+        re.compile(r"Remove-Item[^\n;]*\s-r", re.I),
+        _t("Code löscht mit Remove-Item rekursiv", "code deletes recursively with Remove-Item"),
+    ),
 ]
 
 
@@ -108,13 +136,13 @@ def _katastrophe(pfad):
     heim = _schluessel(os.path.expanduser("~"))
     projekt = os.environ.get("CLAUDE_PROJECT_DIR")
     if p == "" or re.fullmatch(r"[a-z]:", p):
-        return "das ganze Laufwerk"
+        return _t("das ganze Laufwerk", "the whole drive")
     if _unter(heim, p):
-        return "den Benutzerordner"
+        return _t("den Benutzerordner", "the user folder")
     if os.path.basename(p) == ".git":
-        return "die gesamte Versionsgeschichte (.git)"
+        return _t("die gesamte Versionsgeschichte (.git)", "the entire version history (.git)")
     if projekt and _unter(_schluessel(projekt), p):
-        return "den ganzen Projektordner"
+        return _t("den ganzen Projektordner", "the whole project folder")
     return None
 
 
@@ -122,7 +150,7 @@ def bewerte_ziel(ziel, teil):
     """Gibt (urteil, grund) zurück, wenn das Löschen von ziel Arbeit kosten kann, sonst None."""
     heim = os.path.expanduser("~")
     text = norm(setze_ein(ziel, {"HOME": heim, "PWD": teil.cwd, **teil.variablen}))
-    unklar = "ask", f"das Ziel {ziel} lässt sich nicht auflösen"
+    unklar = "ask", _t(f"das Ziel {ziel} lässt sich nicht auflösen", f"the target {ziel} cannot be resolved")
     if text.startswith("$(mktemp"):
         return None  # frisch angelegter Temp-Ordner
     if re.search(r"[$`%]", text) or "$" in teil.cwd:
@@ -139,30 +167,48 @@ def bewerte_ziel(ziel, teil):
 
     was = _katastrophe(pfad)
     if was:
-        return "deny", f"{ziel} löscht {was}"
+        return "deny", _t(f"{ziel} löscht {was}", f"{ziel} deletes {was}")
     if any(_unter(_schluessel(pfad), w) for w in TEMP_WURZELN):
         return None
     vorhanden = os.path.lexists(pfad)
     if not vorhanden and FEHLENDES_IST_HARMLOS:
         return None
     if os.path.isdir(os.path.join(pfad, ".git")):
-        return "deny", f"{ziel} enthält ein Git-Repository samt Versionsgeschichte"
+        return "deny", _t(
+            f"{ziel} enthält ein Git-Repository samt Versionsgeschichte",
+            f"{ziel} contains a Git repository with its history",
+        )
     ordner = _bestehender_ordner(pfad if os.path.isdir(pfad) else os.path.dirname(pfad))
     code, wurzel = git(ordner, "rev-parse", "--show-toplevel") if ordner else (99, "")
     if code != 0 and not vorhanden:
-        return "ask", f"{ziel} existiert nicht mehr und lässt sich nicht einschätzen"
+        return "ask", _t(
+            f"{ziel} existiert nicht mehr und lässt sich nicht einschätzen",
+            f"{ziel} no longer exists and cannot be assessed",
+        )
     if code != 0:
-        return "ask", f"{ziel} liegt in keinem Git-Repository und lässt sich nicht wiederherstellen"
+        return "ask", _t(
+            f"{ziel} liegt in keinem Git-Repository und lässt sich nicht wiederherstellen",
+            f"{ziel} is not in a Git repository and cannot be restored",
+        )
     if git(ordner, "check-ignore", "-q", "--", pfad)[0] == 0:
         if DATEN.search(os.path.relpath(pfad, wurzel.strip()).replace("\\", "/")):
-            return "ask", f"{ziel} ist von Git ignoriert, sieht aber nach lokalen Daten oder Geheimnissen aus"
+            return "ask", _t(
+                f"{ziel} ist von Git ignoriert, sieht aber nach lokalen Daten oder Geheimnissen aus",
+                f"{ziel} is ignored by Git but looks like local data or secrets",
+            )
         return None  # Build-Ergebnisse und Abhängigkeiten lassen sich neu erzeugen
     if not vorhanden:
-        return "ask", f"{ziel} existiert nicht mehr und lässt sich nicht einschätzen"
+        return "ask", _t(
+            f"{ziel} existiert nicht mehr und lässt sich nicht einschätzen",
+            f"{ziel} no longer exists and cannot be assessed",
+        )
     code, aenderungen = git(ordner, "status", "--porcelain", "--", pfad)
     if code == 0 and not aenderungen.strip():
         return None  # alles darin ist committet und per git wiederherstellbar
-    return "deny", f"{ziel} enthält Änderungen oder neue Dateien, die noch nicht committet sind"
+    return "deny", _t(
+        f"{ziel} enthält Änderungen oder neue Dateien, die noch nicht committet sind",
+        f"{ziel} contains changes or new files that are not committed yet",
+    )
 
 
 def _schwerstes(urteile):
@@ -220,9 +266,16 @@ def _ziele(args):
 def _loeschen(teil, args, name):
     ziele = _ziele(_woerter_ohne_umleitung(args))
     if not ziele:
-        return "ask", f"{name} löscht rekursiv, das Ziel kommt aus einer Pipeline und lässt sich nicht prüfen"
+        return "ask", _t(
+            f"{name} löscht rekursiv, das Ziel kommt aus einer Pipeline und lässt sich nicht prüfen",
+            f"{name} deletes recursively, the target comes from a pipeline and cannot be checked",
+        )
     befund = _schwerstes(bewerte_ziel(z, teil) for z in ziele)
-    return (befund[0], f"{name} löscht ganze Ordner: {befund[1]}") if befund else None
+    return (
+        (befund[0], _t(f"{name} löscht ganze Ordner: {befund[1]}", f"{name} deletes whole folders: {befund[1]}"))
+        if befund
+        else None
+    )
 
 
 def _find(teil, args):
@@ -244,7 +297,9 @@ def _find(teil, args):
     ordner = _bestehender_ordner(teil.cwd)
     if namen and ordner and all(git(ordner, "check-ignore", "-q", "--", n.replace("*", "x"))[0] == 0 for n in namen):
         return None  # sucht nur nach Dateien, die Git ohnehin ignoriert, z. B. *.pyc
-    return ("deny" if befund[0] == "deny" and not namen else "ask"), f"find löscht Dateien in Massen: {befund[1]}"
+    return ("deny" if befund[0] == "deny" and not namen else "ask"), _t(
+        f"find löscht Dateien in Massen: {befund[1]}", f"find deletes files in bulk: {befund[1]}"
+    )
 
 
 def _zweig_enthalten(cwd, zweig):
@@ -284,32 +339,61 @@ def _git_befehl(teil):
     if not os.path.isdir(cwd):
         if FEHLENDES_IST_HARMLOS:
             return None  # im fehlenden Ordner scheitert git von selbst
-        return "ask", f"git {sub}: der Ordner existiert nicht mehr und lässt sich nicht einschätzen"
+        return "ask", _t(
+            f"git {sub}: der Ordner existiert nicht mehr und lässt sich nicht einschätzen",
+            f"git {sub}: the folder no longer exists and cannot be assessed",
+        )
     if art == "reset" and git(cwd, "diff", "--quiet", "HEAD")[0] == 1:
-        return "git reset --hard verwirft Änderungen, die noch nicht committet sind"
+        return _t(
+            "git reset --hard verwirft Änderungen, die noch nicht committet sind",
+            "git reset --hard discards changes that are not committed yet",
+        )
     if art == "verwerfen" and git(cwd, "diff", "--quiet", "HEAD", "--", ".")[0] == 1:
-        return f"git {sub} . verwirft Änderungen, die noch nicht committet sind"
+        return _t(
+            f"git {sub} . verwirft Änderungen, die noch nicht committet sind",
+            f"git {sub} . discards changes that are not committed yet",
+        )
     if art == "clean" and "x" in kurz:
-        return "ask", "git clean -x löscht auch ignorierte Dateien wie .env"
+        return "ask", _t(
+            "git clean -x löscht auch ignorierte Dateien wie .env",
+            "git clean -x also deletes ignored files such as .env",
+        )
     if art == "clean" and "X" not in kurz and git(cwd, "ls-files", "--others", "--exclude-standard")[1].strip():
-        return "git clean -f löscht neue Dateien, die noch nicht committet sind"
+        return _t(
+            "git clean -f löscht neue Dateien, die noch nicht committet sind",
+            "git clean -f deletes new files that are not committed yet",
+        )
     if art == "push":
         refs = [a for a in rest if not a.startswith("-")][1:]
         aktuell = git(cwd, "rev-parse", "--abbrev-ref", "HEAD")[1].strip()
         haupt = any(re.search(r"(^|[:/+])(main|master)$", r) for r in refs)
         if haupt or (not refs and aktuell in ("main", "master", "")):
-            return "git push --force auf den Hauptzweig überschreibt fremde Arbeit auf dem Server"
-        return "ask", "git push --force überschreibt den Stand auf dem Server"
+            return _t(
+                "git push --force auf den Hauptzweig überschreibt fremde Arbeit auf dem Server",
+                "git push --force to the main branch overwrites other people's work on the server",
+            )
+        return "ask", _t(
+            "git push --force überschreibt den Stand auf dem Server",
+            "git push --force overwrites the state on the server",
+        )
     if art == "branch":
         for zweig in [a for a in rest if not a.startswith("-")]:
             if git(cwd, "rev-parse", "--verify", "-q", f"refs/heads/{zweig}")[0] != 0:
                 if FEHLENDES_IST_HARMLOS:
                     continue  # den Zweig gibt es nicht, git meldet das selbst
-                return "ask", f"git branch -D {zweig}: der Zweig existiert nicht mehr und lässt sich nicht einschätzen"
+                return "ask", _t(
+                    f"git branch -D {zweig}: der Zweig existiert nicht mehr und lässt sich nicht einschätzen",
+                    f"git branch -D {zweig}: the branch no longer exists and cannot be assessed",
+                )
             if not _zweig_enthalten(cwd, zweig):
-                return "ask", f"git branch -D {zweig}: der Zweig hat Inhalte, die in keinem Hauptzweig stecken"
+                return "ask", _t(
+                    f"git branch -D {zweig}: der Zweig hat Inhalte, die in keinem Hauptzweig stecken",
+                    f"git branch -D {zweig}: the branch has content that is in no main branch",
+                )
     if art == "stash":
-        return "ask", "git stash clear löscht alle gesicherten Änderungen"
+        return "ask", _t(
+            "git stash clear löscht alle gesicherten Änderungen", "git stash clear deletes all stashed changes"
+        )
     return None
 
 
@@ -318,7 +402,10 @@ def pruefe_teil(teil):
     if w is None:
         if not teil.herkunft and not HEIKLE_WOERTER.search(teil.roh):
             return None  # unlesbar, aber kein Programm darin, das löschen oder anderen Code starten könnte
-        return "ask", "Befehl ist nicht eindeutig lesbar (" + (teil.herkunft or "offene Anführungszeichen") + ")"
+        return "ask", _t(
+            "Befehl ist nicht eindeutig lesbar (" + (teil.herkunft or "offene Anführungszeichen") + ")",
+            "command is not clearly readable (" + (teil.herkunft or "unclosed quotes") + ")",
+        )
     if not w:
         return None
     p, args = teil.prog, w[1:]
@@ -332,9 +419,9 @@ def pruefe_teil(teil):
     if p == "git":
         return _git_befehl(teil)
     if p.startswith("mkfs") or p in ("wipefs", "shred", "format-volume", "clear-disk"):
-        return f"{p} zerstört Daten auf einem Laufwerk"
+        return _t(f"{p} zerstört Daten auf einem Laufwerk", f"{p} destroys data on a drive")
     if p == "dd" and any(a.startswith("of=/dev/") for a in args):
-        return "dd überschreibt ein Laufwerk"
+        return _t("dd überschreibt ein Laufwerk", "dd overwrites a drive")
     return None
 
 
@@ -370,5 +457,8 @@ def pruefe_alle(teile, kontext):
     roh = " ".join(t.roh.lower() for t in teile)
     entschluesselt = "frombase64string" in roh or any(_entschluesselt(t, roh) for t in teile)
     if entschluesselt and any(t.prog in AUSFUEHREND for t in teile):
-        return "Befehl wird erst beim Ausführen entschlüsselt und lässt sich nicht prüfen"
+        return _t(
+            "Befehl wird erst beim Ausführen entschlüsselt und lässt sich nicht prüfen",
+            "command is only decoded at run time and cannot be checked",
+        )
     return None
