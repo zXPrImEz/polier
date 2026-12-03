@@ -17,6 +17,7 @@ Aufruf: python messung/rueckschau.py [--ordner ~/.claude/projects] [--alle] [--b
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -30,6 +31,7 @@ import schranke_geheimnisse  # noqa: E402
 import schranke_loeschen  # noqa: E402
 
 UNKLAR = "existiert nicht mehr"
+NOTIZEN = (".md", ".mdx", ".txt", ".rst")
 WERKZEUGE = (b'"name":"Bash"', b'"name":"PowerShell"')
 
 
@@ -208,17 +210,110 @@ def kontext_rueckschau(ordner):
         print(f"  Grenze {grenze}: {fragen} Rückfragen in {betroffen} Sitzungen")
 
 
+VORSPANN = r"^\s*(?:cd\s+[^;&|]+(?:&&|;)\s*)?"
+ORIENTIERUNG = re.compile(VORSPANN + r"(?:git\s+(?:log|status|branch|diff|show)|ls|dir|find|tree|Get-ChildItem)\b")
+LESEN = re.compile(VORSPANN + r"(?:cat|sed|head|tail|grep|rg|wc|type|Get-Content|Select-String|git\s+grep)\b")
+NOTIZ_IM_BEFEHL = re.compile(r"\.(?:mdx?|txt|rst)\b", re.I)
+
+
+def _art(name, eingabe):
+    """Wozu ein Aufruf vor der ersten Änderung dient: Notizen lesen, Verlauf ansehen, Code lesen oder anderes."""
+    if name == "Read":
+        return "Notizen und Doku" if str(eingabe.get("file_path", "")).lower().endswith(NOTIZEN) else "Code lesen"
+    if name in ("Glob", "Grep"):
+        return "Verlauf und Verzeichnis" if name == "Glob" else "Code lesen"
+    if name in belege.SHELLWERKZEUGE:
+        befehl = str(eingabe.get("command", ""))
+        if ORIENTIERUNG.match(befehl):
+            return "Verlauf und Verzeichnis"
+        if LESEN.match(befehl):  # cat, sed -n und grep sind Lesen mit anderen Mitteln
+            return "Notizen und Doku" if NOTIZ_IM_BEFEHL.search(befehl) else "Code lesen"
+        return "Shell, anderes"
+    return "anderes"
+
+
+def _median(werte):
+    return sorted(werte)[len(werte) // 2] if werte else 0
+
+
+def erkundung_rueckschau(ordner):
+    """Was eine Sitzung liest, bevor sie das erste Mal etwas ändert, am Anfang und nach jeder Komprimierung.
+
+    Das ist die Obergrenze dessen, was ein fertig mitgegebener Stand sparen kann: Notizen und Verlauf lassen sich
+    vorab zusammenfassen, Code für die Aufgabe muss Claude trotzdem lesen.
+    """
+    wurzel = Path(ordner).expanduser()
+    abschnitte = {"Anfang": [], "nach Komprimierung": []}  # je Abschnitt: (Aufrufe, Zeichen je Art)
+    gesamt = 0
+    for datei in sorted(wurzel.glob("*/*.jsonl")):  # nur Hauptsitzungen, Subagenten liegen tiefer
+        offen, phase, aufrufe, zeichen = {}, "Anfang", 0, Counter()
+        try:
+            strom = datei.open("rb")
+        except OSError:
+            continue
+        with strom:
+            for zeile in strom:
+                if b"compact_boundary" in zeile:
+                    phase, aufrufe, zeichen = "nach Komprimierung", 0, Counter()
+                    continue
+                if b'"tool_use"' not in zeile and b'"tool_result"' not in zeile:
+                    continue
+                try:
+                    eintrag = json.loads(zeile)
+                except ValueError:
+                    continue
+                inhalt = (eintrag.get("message") or {}).get("content")
+                for teil in inhalt if isinstance(inhalt, list) else []:
+                    if not isinstance(teil, dict) or eintrag.get("isSidechain"):
+                        continue
+                    if teil.get("type") == "tool_use":
+                        name = str(teil.get("name"))
+                        if phase and name in belege.DATEIWERKZEUGE:
+                            abschnitte[phase].append((aufrufe, zeichen))
+                            phase = None  # ab hier wird gearbeitet
+                        elif phase:
+                            aufrufe += 1
+                            offen[teil.get("id")] = _art(name, teil.get("input") or {})
+                    elif teil.get("type") == "tool_result":
+                        n = _laenge(teil.get("content"))
+                        gesamt += n
+                        art = offen.pop(teil.get("tool_use_id"), None)
+                        if art and phase:
+                            zeichen[art] += n
+
+    print(f"Erkundung vor der ersten Änderung, {gesamt / 1e6:.0f} Mio. Zeichen Ergebnistext in den Hauptsitzungen")
+    for phase, liste in abschnitte.items():
+        summe = sum((z for _, z in liste), Counter())
+        alles = sum(summe.values())
+        print()
+        print(f"{phase}: {len(liste)} Abschnitte, die mit einer Änderung enden")
+        print(
+            f"  im Median {_median([a for a, _ in liste])} Aufrufe und {_median([sum(z.values()) for _, z in liste])} "
+            f"Zeichen, zusammen {_anteil(alles, gesamt)} aller Ergebnisse"
+        )
+        for art, n in summe.most_common():
+            mit = sum(bool(z[art]) for _, z in liste)
+            mitte = _median([z[art] for _, z in liste if z[art]])
+            print(f"  {art:24} {_anteil(n, alles):>7}  in {mit} Abschnitten, dort im Median {mitte} Zeichen")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--ordner", default="~/.claude/projects")
     parser.add_argument("--alle", action="store_true", help="alle Befunde zeigen statt der häufigsten 40")
     parser.add_argument("--belege", action="store_true", help="statt der Befehle die Schlussnachrichten prüfen")
     parser.add_argument("--kontext", action="store_true", help="zeigen, wohin der Kontext geht")
+    parser.add_argument("--erkundung", action="store_true", help="zeigen, was vor der ersten Änderung gelesen wird")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    if args.belege or args.kontext:
-        (belege_rueckschau if args.belege else kontext_rueckschau)(args.ordner)
-        return
+    for gewaehlt, lauf in (
+        (args.belege, belege_rueckschau),
+        (args.kontext, kontext_rueckschau),
+        (args.erkundung, erkundung_rueckschau),
+    ):
+        if gewaehlt:
+            lauf(args.ordner)
+            return
     bauaufsicht.SCHRANKEN = [s for s in bauaufsicht.SCHRANKEN if s is not schranke_geheimnisse]
     schranke_loeschen.FEHLENDES_IST_HARMLOS = False  # Ziele fehlen hier nur, weil sie längst gelöscht sind
 

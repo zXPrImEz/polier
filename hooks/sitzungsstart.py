@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Polier-Sitzungsstart: sagt Claude in zwei Sätzen, dass es einen Bauplan gibt.
+"""Polier-Sitzungsstart: sagt Claude, dass es einen Bauplan gibt und wo das Projekt laut Notizen steht.
 
-SessionStart-Hook. Kostet rund 50 Tokens je Sitzung und nur in Projekten mit .polier/grundriss.md. Dafür muss
-Claude den Bauplan nicht zufällig finden, auch nicht nach einer Komprimierung des Gesprächs.
+SessionStart-Hook. Der Hinweis auf den Bauplan kostet rund 50 Tokens und kommt nur mit .polier/grundriss.md.
+Der Stand aus stand.py kostet höchstens rund 400 Tokens und kommt nur, wenn Notizen mit einem Stand da sind
+(POLIER_STAND=aus schaltet ihn ab). Dafür muss Claude Bauplan und Notizen nicht selbst suchen und lesen, auch
+nicht nach einer Komprimierung des Gesprächs.
 Nur Python-Standardbibliothek.
 """
 
@@ -12,6 +14,15 @@ import sys
 
 
 def hinweis(projekt):
+    teile = [bauplan(projekt)]
+    if os.environ.get("POLIER_STAND", "an").lower() != "aus":
+        from stand import stand
+
+        teile.append(stand(projekt))
+    return "\n".join(t for t in teile if t) or None
+
+
+def bauplan(projekt):
     ordner = os.path.join(projekt, ".polier")
     if not os.path.isfile(os.path.join(ordner, "grundriss.md")):
         return None
