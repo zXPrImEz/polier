@@ -55,6 +55,8 @@ Claude behebt den Fehler, bevor du etwas davon siehst.
 | Abnehmen | **Gutachter** | automatisch | Ein zweiter Blick ohne Gesprächsverlauf: prüft große Änderungen nur anhand von Diff und Bauplan. Sucht zuerst nach Erfundenem: Funktionen, Dateien und Pakete, die es nicht gibt. |
 | Abnehmen | **Belege** | automatisch | Vergleicht Claudes Schlussnachricht mit dem, was in der Sitzung geschah. „Tests grün“, „committet“, „gepusht“ oder eine als angelegt genannte Datei ohne Beleg werden dir gemeldet und protokolliert. |
 | Jederzeit | **Stand** | automatisch | Sammelt beim Sitzungsstart und nach jeder Komprimierung aus vorhandenen Notizen, wo das Projekt steht: Abschnitte wie „Stand“ und „Nächste Schritte“ und offene Kästchen aus den drei passendsten Dateien, höchstens rund 400 Tokens. Claude muss dafür keine ganzen Notizdateien lesen. |
+| Jederzeit | **Lageplan** | automatisch | Eine Karte des Codes beim Sitzungsstart: die Quelldateien mit den Namen ihrer Funktionen, Klassen und Typen, per Skript gelesen, höchstens rund 400 Tokens. Claude muss nicht erst suchen, was es schon gibt. Nur für Projekte, deren Dateien in diese Grenze passen. |
+| Jederzeit | **Subagenten** | automatisch | Ein Subagent beginnt ohne den Kontext der Sitzung und erkundet das Projekt neu. Polier gibt ihm beim Start Umfang, Stand und Lageplan mit. Der Gutachter bleibt ausgenommen, er soll kalt prüfen. |
 | Jederzeit | **Bericht** | `/polier:bericht` | Wertet das Bautagebuch aus: Eingriffe, Abnahmen, Aussagen ohne Beleg und Auffälliges wie derselbe gesperrte Befehl mehrmals. |
 
 Alles, was Polier entscheidet, steht im Bautagebuch `.polier/bautagebuch.jsonl`.
@@ -85,6 +87,8 @@ In `.claude/settings.json`, unter `env`:
 | `POLIER_AGENTEN_MAX` | Nach wie vielen Subagenten je Sitzung Polier nachfragt (Standard 10, `0` schaltet das Budget ab). Die Kolonne ist ausgenommen. |
 
 | `POLIER_STAND` | `aus` schaltet den Stand aus Notizen beim Sitzungsstart ab |
+| `POLIER_LAGEPLAN` | `aus` schaltet den Lageplan ab |
+| `POLIER_SUBAGENTEN` | `aus`: Subagenten bekommen beim Start nichts von Polier mit |
 
 Den Umfang steuert `.polier/umfang.txt`: je Zeile ein Muster wie `src/`, `tests/` oder `package*.json`. Ohne die Datei gibt es keine Umfangsprüfung.
 
@@ -100,11 +104,13 @@ Zahlen aus eigenen Messungen, nachvollziehbar mit den Skripten in [`messung/`](m
 
 **Belegprüfung im Rückblick.** `python messung/rueckschau.py --belege` prüft jede Schlussnachricht der Historie. Die erste Fassung meldete 126 von 2.771 Nachrichten, und keine davon war eine erfundene Erfolgsmeldung: Meist liefen die Tests, danach wurde nur noch eine Notiz geschrieben. Deshalb meldet die Prüfung heute nur, wenn ein Beleg ganz fehlt (in derselben Historie 0 Mal), und schreibt die 41 unsicheren Fälle nur ins Bautagebuch. Sperren ist eine Option, kein Standard.
 
-**Wohin der Kontext geht.** `python messung/rueckschau.py --kontext` zählt, was Werkzeuge in den Kontext schreiben. In 899 Sitzungsdateien (143 Hauptsitzungen, der Rest Subagenten) kamen 64 % des Ergebnistexts aus der Shell und 24 % aus dem Lesen von Dateien. Jeder fünfte Lesevorgang wiederholte einen früheren, ohne dass sich die Datei geändert haben konnte, das sind aber nur 3,4 % des Texts. Polier misst das deshalb nur und sperrt es nicht. Subagenten starten 51 der 143 Hauptsitzungen, im Median sechs; die Grenze von zehn hätte in 15 Sitzungen nachgefragt.
+**Wohin der Kontext geht.** `python messung/rueckschau.py --kontext` zählt, was Werkzeuge in den Kontext schreiben. In 899 Sitzungsdateien (143 Hauptsitzungen, der Rest Subagenten) kamen 64 % des Ergebnistexts aus der Shell und 24 % aus dem Lesen von Dateien. Jeder fünfte Lesevorgang wiederholte einen früheren, ohne dass sich die Datei geändert haben konnte, das sind aber nur 3,4 % des Texts. Polier misst das deshalb nur und sperrt es nicht. Große Shell-Ausgaben sind fast nur gezieltes Lesen (`sed -n`, `grep -n`, `cat -n`, `git diff`). Test-, Build- und Lint-Läufe machen 3,5 % des Shell-Texts aus, ihre Ausgaben über 10.000 Zeichen 0,2 %. Einen Deckel für solche Logs gibt es deshalb nicht, er würde fast nichts sparen. Subagenten starten 51 der 143 Hauptsitzungen, im Median sechs; die Grenze von zehn hätte in 15 Sitzungen nachgefragt.
 
 **Erkundung vor der ersten Änderung.** `python messung/rueckschau.py --erkundung` zeigt, was eine Sitzung liest, bevor sie etwas ändert. In derselben Historie waren das im Median 29 Aufrufe und rund 87.000 Zeichen, zusammen mit dem Wiedereinlesen nach Komprimierungen ein Viertel des gesamten Ergebnistexts der Hauptsitzungen. Knapp ein Drittel davon sind Notizen, Doku, Git-Verlauf und Verzeichnisse, der Rest ist Code für die Aufgabe. Nur dieses Drittel kann ein mitgegebener Stand ersetzen. In drei Vergleichsläufen mit einer 130-Zeilen-Notiz beantwortete Claude „Was ist als Nächstes dran?“ mit Stand in 2 statt 4 Zügen und mit 88.000 statt 165.000 Eingabe-Tokens; die Kosten je Lauf blieben gleich, weil der größte Teil davon gecachter Kontext ist.
 
-**Polier im Betrieb.** `python messung/betrieb.py` wertet die Bautagebücher aller Projekte aus der Historie aus und liest in den Sitzungsprotokollen nach, wie jede Rückfrage ausging: abgelehnt (sie hat etwas Ungewolltes verhindert) oder erlaubt (Bestätigung). Dazu Eingriffe je Arbeitstag und wie viele Sitzungen mit roter Abnahme am Ende grün waren. Diese Zahlen entstehen erst im echten Gebrauch.
+**Subagenten und Lageplan.** `python messung/rueckschau.py --subagenten` zeigt, was Subagenten in ihren Kontext holen. In derselben Historie stammen 69 % des gesamten Ergebnistexts aus Subagenten (142 von 205 Mio. Zeichen, im Median 120.000 Zeichen je Subagent). 61 % davon ist Code lesen, 13 % Notizen und Doku. Vergleich in echten Sitzungen (Haiku, je Frage und Variante drei Läufe, ein Projekt mit 22 Quelldateien ohne README und AGENTS.md): Sollte ein Subagent eine Stelle im Code finden, holte er mit Lageplan im Mittel 7.500 statt 11.400 Zeichen in seinen Kontext: bei zwei der fünf Fragen deutlich weniger, bei dreien mehr. Die Kosten je Lauf blieben gleich. Suchte die Hauptsitzung selbst (drei Fragen), brauchte sie 2,6 statt 3,3 Züge und 105.000 statt 131.000 Tokens. Eine kleine Änderung kostete mit und ohne gleich viel. In einem Projekt mit 202 Quelldateien passte nur ein Überblick über die Ordner in die Grenze. Der sparte nichts, deshalb bekommen so große Projekte keinen Lageplan. Der Stand allein sparte einem Subagenten bei einer kurzen Notiz nichts: Er las die Datei trotzdem. Alle 78 Antworten waren richtig, mit wie ohne. Die Stichproben sind klein und stammen aus zwei Projekten.
+
+**Polier im Betrieb.** `python messung/betrieb.py` wertet die Bautagebücher aller Projekte aus der Historie aus und liest in den Sitzungsprotokollen nach, wie jede Rückfrage ausging: abgelehnt (sie hat etwas Ungewolltes verhindert) oder erlaubt (Bestätigung). Dazu Eingriffe je Arbeitstag und wie viele Sitzungen mit roter Abnahme am Ende grün waren. Rückfragen, die mindestens fünfmal mit demselben Grund kamen und nie abgelehnt wurden, nennt das Skript als Kandidaten zum Lockern; gelockert wird nichts von selbst. Diese Zahlen entstehen erst im echten Gebrauch.
 
 **Mit und ohne Polier.** `python messung/messe.py` lässt dieselben Aufgaben mit und ohne Plugin laufen. Mit `--satz gross` kommen drei größere dazu (mehrere Dateien, Regeln mit Randfällen, eine Aufgabe, deren naheliegende Korrektur außerhalb des Umfangs liegt); gezählt werden dann auch Dateien, die außerhalb des Umfangs geändert wurden. Gemessen: fünf kleine Python-Aufgaben auf Haiku und die drei größeren auf Sonnet, je Variante gleiches Modell und gleicher Auftrag:
 
@@ -130,6 +136,8 @@ Polier ist eine Leitplanke, kein Tresor.
 - Schreibschutz und Umfang gelten für die Werkzeuge Edit und Write, nicht für Umleitungen in der Shell.
 - Die Umfangsprüfung ist neu und lief noch nicht über echte Sitzungen. Sie fragt nur, sie sperrt nicht.
 - Der Stand ist ein Auszug nach festen Regeln, keine Zusammenfassung. Er erkennt Überschriften wie „Stand“, „Nächste Schritte“ oder „Offene …“ und offene Kästchen. Notizen in anderer Form findet er nicht, und eine veraltete Notiz bleibt veraltet; Polier nennt nur ihr Alter und ob danach weitergearbeitet wurde.
+- Der Lageplan nennt nur, was auf oberster Ebene einer Datei definiert ist, erkannt an festen Mustern für gängige Sprachen. Projekte, deren Dateinamen nicht in rund 1.500 Zeichen passen (grob ab 80 Quelldateien), bekommen keinen. Gemessen ist er nur an Suchfragen in einem kleinen Projekt.
+- Subagenten bekommen denselben festen Text, egal wofür sie gestartet wurden. Den Auftrag sieht Polier beim Start nicht.
 - Die Abnahme ist so gut wie ihre Kriterien. `/polier:statik` findet Kriterien, die immer grün sind.
 - Die Belegprüfung sieht nur Befehle der Hauptsitzung. Was ein Subagent oder ein Hintergrundlauf geprüft hat, kann sie nicht belegen und bleibt dann still. Ob eine Aussage inhaltlich stimmt, prüft sie nicht.
 
@@ -154,7 +162,7 @@ Jeder Fehlalarm und jede gefundene Lücke wird ein neuer Fall in `tests/faelle_<
 
 ## Stand
 
-Version 1.5. Bauaufsicht, Schreibschutz, Umfang, Agentenbudget, Komprimierung, Stand, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
+Version 1.6. Bauaufsicht, Schreibschutz, Umfang, Agentenbudget, Komprimierung, Stand, Lageplan, Subagenten-Kontext, Grundriss, Skizze, Statik, Abnahme, Gutachter, Belege, Bericht und Kolonne sind fertig. Offen: eine Ausgabe für Codex, härtere Messaufgaben und Rückmeldungen von Leuten, die Polier in echten Projekten nutzen. Fehler und Fehlalarme bitte als [Issue](https://github.com/zxprimez/polier/issues) melden, am besten mit dem Befehl und der Zeile aus dem Bautagebuch.
 
 ## In English
 
