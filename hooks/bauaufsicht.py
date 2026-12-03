@@ -15,11 +15,12 @@ import schranke_deploy
 import schranke_geheimnisse
 import schranke_loeschen
 import schranke_migration
+import schranke_pakete
 from befehl import Code, Teil, zerlege
 from sprache import t as _t
 from tagebuch import ins_bautagebuch
 
-SCHRANKEN = [schranke_loeschen, schranke_geheimnisse, schranke_migration, schranke_deploy]
+SCHRANKEN = [schranke_loeschen, schranke_geheimnisse, schranke_migration, schranke_deploy, schranke_pakete]
 WERKZEUGE = {"Bash", "PowerShell"}
 
 
