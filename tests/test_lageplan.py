@@ -125,5 +125,64 @@ class Subagent(Projekt):
         self.assertIn("Belege drucken", sitzungsstart.fuer_subagent(str(self.projekt), "Explore"))
 
 
+class ZumAuftrag(Projekt):
+    """Große Projekte bekommen keinen ganzen Lageplan, ihre Subagenten dafür einen zum Auftrag."""
+
+    def setUp(self):
+        super().setUp()
+        for ordner in ("app/src/domain", "app/src/modules", "server/src", "admin/src/views"):
+            for n in range(60):
+                self.schreibe(f"{ordner}/teil{n}.py", f"def tue_{n}():\n    pass\n")
+        self.schreibe("kasse/beleg.py", "def lade():\n    pass\n\n\ndef drucke_beleg():\n    pass\n")
+        self.schreibe("lager/inventur.py", "def zaehle():\n    # jeder Beleg wird gedruckt und gezählt\n    pass\n")
+        self.schreibe("lager/regal.py", "def raeume_ein():\n    pass\n")
+
+    def test_waehlt_nach_pfad_namen_und_inhalt(self):
+        text = lageplan.zum_auftrag(str(self.projekt), "Finde heraus, wo ein Beleg gedruckt wird.")
+        self.assertTrue(text.startswith("Lageplan von Polier zu diesem Auftrag: von 243 Quelldateien"))
+        self.assertIn("kasse/ beleg.py (drucke_beleg, lade)", text)  # der passende Name zuerst, höchstens zwei
+        self.assertIn("lager/ inventur.py (zaehle)", text)  # das Wort steht dort nur im Inhalt
+        self.assertNotIn("regal.py", text)
+        self.assertNotIn("teil0.py", text)
+        self.assertLessEqual(len(text), lageplan.GRENZE)
+
+    def test_was_der_auftrag_schon_nennt_fehlt(self):
+        text = lageplan.zum_auftrag(str(self.projekt), "Lies kasse\\beleg.py und finde, wer sonst Belege braucht.")
+        self.assertNotIn("beleg.py", text)
+        self.assertIn("inventur.py", text)
+        text = lageplan.zum_auftrag(str(self.projekt), "In inventur.py fehlt etwas zum Beleg, und was macht teil3.py?")
+        self.assertNotIn("inventur.py", text)  # der Dateiname allein reicht, wenn es ihn nur einmal gibt
+        self.assertIn("beleg.py", text)
+
+    def test_nichts_ohne_passende_woerter_und_in_kleinen_projekten(self):
+        self.assertIsNone(lageplan.zum_auftrag(str(self.projekt), "Recherchiere im Netz die Mehrwertsteuersätze."))
+        kleines = self.projekt / "kasse"
+        for n in range(lageplan.AB):
+            self.schreibe(f"kasse/beleg{n}.py", "def drucke_beleg():\n    pass\n")
+        self.assertIsNone(lageplan.zum_auftrag(str(kleines), "Wo wird ein Beleg gedruckt?"))  # passt ganz
+
+    def test_hook_haengt_ihn_an_den_auftrag(self):
+        eingabe = {
+            "tool_name": "Agent",
+            "tool_use_id": "t1",
+            "tool_input": {"prompt": "Wo wird ein Beleg gedruckt?", "description": "Suche", "subagent_type": "Explore"},
+        }
+        ausgabe = hook("agentenbudget.py", eingabe, self.projekt)
+        self.assertNotIn("permissionDecision", ausgabe)  # die Entscheidung bleibt, wo sie war
+        neu = ausgabe["updatedInput"]
+        self.assertTrue(neu["prompt"].startswith("Wo wird ein Beleg gedruckt?\n\nLageplan von Polier zu diesem"))
+        self.assertIn("drucke_beleg", neu["prompt"])
+        self.assertEqual((neu["description"], neu["subagent_type"]), ("Suche", "Explore"))  # ersetzt die ganze Eingabe
+
+    def test_hook_laesst_gutachter_und_abgeschaltetes_in_ruhe(self):
+        eingabe = {"tool_name": "Agent", "tool_input": {"prompt": "Wo wird ein Beleg gedruckt?"}}
+        gutachter = {**eingabe, "tool_input": {**eingabe["tool_input"], "subagent_type": "polier:gutachter"}}
+        self.assertIsNone(hook("agentenbudget.py", gutachter, self.projekt))
+        self.assertIsNone(hook("agentenbudget.py", {"tool_name": "Agent", "tool_input": {}}, self.projekt))
+        for schalter in ("POLIER_LAGEPLAN", "POLIER_SUBAGENTEN"):
+            with self.subTest(schalter=schalter), mock.patch.dict(os.environ, {schalter: "aus"}):
+                self.assertIsNone(hook("agentenbudget.py", eingabe, self.projekt))
+
+
 if __name__ == "__main__":
     unittest.main()
