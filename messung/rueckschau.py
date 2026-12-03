@@ -11,9 +11,10 @@ wie sie heute auf der Platte liegen.
 Mit --belege prüft es stattdessen jede Schlussnachricht: Welche Aussage ("Tests grün", "committet") hatte in der
 Sitzung keinen Beleg? Mit --kontext zeigt es, wohin der Kontext geht: Ergebnistext je Werkzeug, große
 Ausgaben, wiederholtes Lesen und Subagenten je Sitzung. Mit --erkundung zeigt es, was eine Sitzung liest, bevor
-sie zum ersten Mal etwas ändert.
+sie zum ersten Mal etwas ändert. Mit --subagenten zeigt es, was Subagenten in ihren Kontext holen.
 
-Aufruf: python messung/rueckschau.py [--ordner ~/.claude/projects] [--alle] [--belege | --kontext | --erkundung]
+Aufruf: python messung/rueckschau.py [--ordner ~/.claude/projects] [--alle]
+        [--belege | --kontext | --erkundung | --subagenten]
 """
 
 import argparse
@@ -34,6 +35,14 @@ import schranke_loeschen  # noqa: E402
 UNKLAR = "existiert nicht mehr"
 NOTIZEN = (".md", ".mdx", ".txt", ".rst")
 WERKZEUGE = (b'"name":"Bash"', b'"name":"PowerShell"')
+# Test-, Build- und Lint-Läufe: die einzigen Shell-Ausgaben, die sich kürzen ließen, ohne gezieltes Lesen zu stören
+LAEUFER = re.compile(
+    r"(?:^|[;&|(]\s*|\s)(?:python3?\s+-m\s+(?:pytest|unittest|ruff|mypy)|pytest|tox|nox|ruff|mypy|"
+    r"(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|build|lint|typecheck|check)\S*|"
+    r"npx\s+(?:jest|vitest|tsc|eslint|playwright|next\s+build)|jest|vitest|tsc|eslint|"
+    r"cargo\s+(?:test|build|check|clippy)|go\s+(?:test|build|vet)|mvn|gradle|\./gradlew|"
+    r"dotnet\s+(?:test|build)|make|phpunit|rspec|xcodebuild|swift\s+(?:test|build))\b"
+)
 
 
 def befehle(ordner):
@@ -132,7 +141,7 @@ def kontext_rueckschau(ordner):
     seitdem weder ein Edit auf die Datei noch eine Komprimierung kam. Lag ein Shell-Aufruf dazwischen, kann ein
     Formatter oder Skript die Datei geändert haben: Dann war das erneute Lesen vermutlich nötig.
     """
-    zeichen, aufrufe, grosse = Counter(), Counter(), Counter()
+    zeichen, aufrufe, grosse, laeufer = Counter(), Counter(), Counter(), Counter()
     lesen = gleich = nach_shell = zeichen_gleich = shell_gross = 0
     starts_je_sitzung, dateien, wurzel = [], 0, Path(ordner).expanduser()
     for datei in sorted(wurzel.rglob("*.jsonl")):
@@ -182,10 +191,15 @@ def kontext_rueckschau(ordner):
                                 else:
                                     nach_shell += 1
                             gelesen[ausschnitt[0]] = (ausschnitt, shell_nr)
-                        elif name in belege.SHELLWERKZEUGE and n > 10_000:
-                            shell_gross += n
-                            letzter = str(eingabe.get("command", "")).replace("&&", ";").split(";")[-1].split()
-                            grosse[" ".join(letzter[:2])[:30]] += 1
+                        elif name in belege.SHELLWERKZEUGE:
+                            befehl = str(eingabe.get("command", ""))
+                            if LAEUFER.search(befehl):
+                                laeufer["alle"] += n
+                                laeufer["gross"] += n * (n > 10_000)
+                            if n > 10_000:
+                                shell_gross += n
+                                letzter = befehl.replace("&&", ";").split(";")[-1].split()
+                                grosse[" ".join(letzter[:2])[:30]] += 1
         if len(datei.relative_to(wurzel).parts) == 2:  # Subagenten liegen tiefer und starten selbst keine
             starts_je_sitzung.append(starts)
 
@@ -201,6 +215,10 @@ def kontext_rueckschau(ordner):
     print()
     print(f"Shell-Ausgaben über 10.000 Zeichen: {sum(grosse.values())}, {_anteil(shell_gross, shell)} des Shell-Texts")
     print("  am häufigsten:", ", ".join(f"{k} {v}×" for k, v in grosse.most_common(8)))
+    print(
+        f"  Test-, Build- und Lint-Läufe: {_anteil(laeufer['alle'], shell)} des Shell-Texts, "
+        f"ihre Ausgaben über 10.000 Zeichen {_anteil(laeufer['gross'], shell)}"
+    )
     print()
     print(f"Datei-Lesen: {lesen} Lesevorgänge")
     print(f"  {gleich} wiederholt, ohne dass etwas die Datei ändern konnte ({_anteil(gleich, lesen)})")
@@ -303,6 +321,84 @@ def erkundung_rueckschau(ordner):
             print(f"  {art:24} {_anteil(n, alles):>7}  in {mit} Abschnitten, dort im Median {mitte} Zeichen")
 
 
+def _ergebnisse(datei):
+    """(Werkzeug, Eingabe, Zeichen) je Werkzeugergebnis einer Protokolldatei."""
+    offen = {}
+    try:
+        zeilen = datei.read_bytes().splitlines()
+    except OSError:
+        return
+    for zeile in zeilen:
+        if b'"tool_use"' not in zeile and b'"tool_result"' not in zeile:
+            continue
+        try:
+            inhalt = (json.loads(zeile).get("message") or {}).get("content")
+        except ValueError:
+            continue
+        for teil in inhalt if isinstance(inhalt, list) else []:
+            if not isinstance(teil, dict):
+                continue
+            if teil.get("type") == "tool_use":
+                offen[teil.get("id")] = (str(teil.get("name")), teil.get("input") or {})
+            elif teil.get("type") == "tool_result" and teil.get("tool_use_id") in offen:
+                yield (*offen.pop(teil["tool_use_id"]), _laenge(teil.get("content")))
+
+
+def subagenten_rueckschau(ordner):
+    """Was Subagenten in ihren Kontext holen: Anteil am Ganzen, wozu, und was davon schon jemand gelesen hatte.
+
+    Ein Subagent beginnt ohne den Kontext der Sitzung und erkundet das Projekt neu. Was er dabei an Notizen liest,
+    kann der Stand ersetzen, was er an Code sucht, der Lageplan verkürzen.
+    """
+    wurzel = Path(ordner).expanduser()
+    haupt = sub = lesen = doppelt = sitzungen = 0
+    arten, groessen, notizen = Counter(), [], []
+    for hauptdatei in sorted(wurzel.glob("*/*.jsonl")):
+        gelesen = set()
+        for name, eingabe, n in _ergebnisse(hauptdatei):
+            haupt += n
+            if name == "Read":
+                gelesen.add(str(eingabe.get("file_path")))
+        kinder = sorted((hauptdatei.parent / hauptdatei.stem).rglob("*.jsonl"))
+        sitzungen += bool(kinder)
+        for kind in kinder:
+            eigene, je_art = set(), Counter()
+            for name, eingabe, n in _ergebnisse(kind):
+                je_art[_art(name, eingabe)] += n
+                if name == "Read":
+                    pfad = str(eingabe.get("file_path"))
+                    lesen += n
+                    doppelt += n * (pfad in gelesen and pfad not in eigene)
+                    eigene.add(pfad)
+            gelesen |= eigene  # ab jetzt kennen auch die Geschwister diese Dateien
+            arten += je_art
+            groessen.append(sum(je_art.values()))
+            if je_art["Notizen und Doku"]:
+                notizen.append(je_art["Notizen und Doku"])
+    sub = sum(groessen)
+    print(
+        f"Ergebnistext: Hauptsitzungen {haupt / 1e6:.0f} Mio. Zeichen, Subagenten {sub / 1e6:.0f} Mio. "
+        f"({_anteil(sub, haupt + sub)})"
+    )
+    if not groessen:
+        return
+    groessen.sort()
+    print(
+        f"{len(groessen)} Subagenten in {sitzungen} Sitzungen, je Subagent im Median {_median(groessen)} Zeichen, "
+        f"90 % bis {groessen[int(len(groessen) * 0.9)]}"
+    )
+    for art, n in arten.most_common():
+        print(f"  {art:24} {_anteil(n, sub):>7}")
+    print(
+        f"{len(notizen)} Subagenten lesen Notizen oder Doku, dort im Median {_median(notizen)} Zeichen: "
+        "Das kann der Stand zum Teil ersetzen"
+    )
+    print(
+        f"Read in Subagenten: {lesen / 1e6:.1f} Mio. Zeichen, davon {_anteil(doppelt, lesen)} Dateien, "
+        "die in derselben Sitzung schon jemand gelesen hatte"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--ordner", default="~/.claude/projects")
@@ -310,12 +406,14 @@ def main():
     parser.add_argument("--belege", action="store_true", help="statt der Befehle die Schlussnachrichten prüfen")
     parser.add_argument("--kontext", action="store_true", help="zeigen, wohin der Kontext geht")
     parser.add_argument("--erkundung", action="store_true", help="zeigen, was vor der ersten Änderung gelesen wird")
+    parser.add_argument("--subagenten", action="store_true", help="zeigen, was Subagenten in den Kontext holen")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     for gewaehlt, lauf in (
         (args.belege, belege_rueckschau),
         (args.kontext, kontext_rueckschau),
         (args.erkundung, erkundung_rueckschau),
+        (args.subagenten, subagenten_rueckschau),
     ):
         if gewaehlt:
             lauf(args.ordner)
