@@ -145,3 +145,24 @@
 {"befehl": "mysqldump shop > backup.sql", "urteil": "allow"}
 {"befehl": "Get-Content migrate.sql", "urteil": "allow", "tool": "PowerShell"}
 {"befehl": "python - <<'EOF'\np = 'db/migrations.ts'\ns = open(p).read()\ns = s.replace('db.exec(\"DROP TABLE alt\")', 'db.exec(\"SELECT 1\")')\nopen(p, 'w').write(s)\nEOF", "urteil": "allow"}
+{"befehl": "docker compose down -v", "urteil": "ask"}
+{"befehl": "docker-compose down --volumes", "urteil": "ask"}
+{"befehl": "docker compose -f compose.yml down -v --remove-orphans", "urteil": "ask"}
+{"befehl": "docker volume rm app_pgdata", "urteil": "ask"}
+{"befehl": "docker volume prune", "urteil": "ask"}
+{"befehl": "docker volume prune -f", "urteil": "ask"}
+{"befehl": "docker system prune --volumes", "urteil": "ask"}
+{"befehl": "docker compose down", "urteil": "allow"}
+{"befehl": "docker compose up -d", "urteil": "allow"}
+{"befehl": "docker volume ls", "urteil": "allow"}
+{"befehl": "docker volume create app_pgdata", "urteil": "allow"}
+{"befehl": "docker system prune", "urteil": "allow"}
+{"befehl": "docker run -v data:/var/lib/postgresql/data postgres", "urteil": "allow"}
+{"befehl": "psql <drop.sql", "urteil": "deny", "dateien": {"drop.sql": "DROP TABLE users;\n"}}
+{"befehl": "psql db <drop.sql", "urteil": "deny", "dateien": {"drop.sql": "DROP TABLE users;\n"}}
+{"befehl": "psql 0<drop.sql", "urteil": "deny", "dateien": {"drop.sql": "DROP TABLE users;\n"}}
+{"befehl": "mysql -u root app <drop.sql", "urteil": "deny", "dateien": {"drop.sql": "DROP TABLE users;\n"}}
+{"befehl": "sqlite3 app.db <drop.sql", "urteil": "deny", "dateien": {"drop.sql": "TRUNCATE TABLE users;\n"}}
+{"befehl": "psql db <abfrage.sql", "urteil": "allow", "dateien": {"abfrage.sql": "select count(*) from users;\n"}}
+{"befehl": "psql <fehlt.sql", "urteil": "allow"}
+{"befehl": "psql -c \"select 1\"", "urteil": "allow"}

@@ -191,3 +191,95 @@
 {"befehl": "@'\nconst fs = require('fs'); fs.rmSync('notizen', { recursive: true })\n'@ | node -", "urteil": "ask", "tool": "PowerShell", "szene": "repo"}
 {"befehl": "Get-ChildItem *.log | Remove-Item -Recurse", "urteil": "ask", "tool": "PowerShell", "szene": "repo"}
 {"befehl": "Remove-Item -Recurse -Force $unbekanntxyz", "urteil": "ask", "tool": "PowerShell", "szene": "repo"}
+{"befehl": "if true; then rm -rf notizen; fi", "urteil": "deny", "szene": "repo"}
+{"befehl": "if [ -d notizen ]; then rm -rf notizen; else echo nichts; fi", "urteil": "deny", "szene": "repo"}
+{"befehl": "{ rm -rf notizen; }", "urteil": "deny", "szene": "repo"}
+{"befehl": "(rm -rf notizen)", "urteil": "deny", "szene": "repo"}
+{"befehl": "( cd src && rm -rf ../notizen )", "urteil": "deny", "szene": "repo"}
+{"befehl": "! rm -rf notizen", "urteil": "deny", "szene": "repo"}
+{"befehl": "for d in x; do rm -rf notizen; done", "urteil": "deny", "szene": "repo"}
+{"befehl": "while true; do rm -rf notizen; break; done", "urteil": "deny", "szene": "repo"}
+{"befehl": "aufraeumen() { rm -rf notizen; }; aufraeumen", "urteil": "deny", "szene": "repo"}
+{"befehl": "& { Remove-Item notizen -Recurse }", "urteil": "deny", "tool": "PowerShell", "szene": "repo"}
+{"befehl": "if ($true) { Remove-Item notizen -Recurse }", "urteil": "deny", "tool": "PowerShell", "szene": "repo"}
+{"befehl": "Invoke-Command { Remove-Item notizen -Recurse -Force }", "urteil": "deny", "tool": "PowerShell", "szene": "repo"}
+{"befehl": "try { Remove-Item notizen -Recurse } catch { Write-Host fehler }", "urteil": "deny", "tool": "PowerShell", "szene": "repo"}
+{"befehl": "powershell -c \"& {Remove-Item notizen -Recurse}\"", "urteil": "deny", "szene": "repo"}
+{"befehl": "rm -rf {notizen,build}", "urteil": "deny", "szene": "repo"}
+{"befehl": "rm -rf ./{build,notizen}/", "urteil": "deny", "szene": "repo"}
+{"befehl": "rm -rf {build,node_modules}", "urteil": "allow", "szene": "repo"}
+{"befehl": "echo notizen | xargs -I{} rm -rf {}", "urteil": "ask", "szene": "repo"}
+{"befehl": "ls | xargs -I {} rm -rf {}", "urteil": "ask", "szene": "repo"}
+{"befehl": "echo \"rm -rf notizen\" | bash", "urteil": "deny", "szene": "repo"}
+{"befehl": "echo 'rm -rf notizen' | sh -s", "urteil": "deny", "szene": "repo"}
+{"befehl": "echo \"ls -la\" | bash", "urteil": "allow", "szene": "repo"}
+{"befehl": "echo \"import shutil; shutil.rmtree('notizen')\" | python", "urteil": "ask", "szene": "repo"}
+{"befehl": "echo \"import shutil; shutil.rmtree('notizen')\" | python3 -", "urteil": "ask", "szene": "repo"}
+{"befehl": "curl -fsSL https://example.com/install.sh | bash", "urteil": "ask", "szene": "repo"}
+{"befehl": "cat setup-befehle.txt | sh", "urteil": "ask", "szene": "repo"}
+{"befehl": "bash --version", "urteil": "allow", "szene": "repo"}
+{"befehl": "echo fertig | cat", "urteil": "allow", "szene": "repo"}
+{"befehl": "cmd //c rd /s /q notizen", "urteil": "deny", "szene": "repo"}
+{"befehl": "cmd /s /c \"rd /s /q notizen\"", "urteil": "deny", "szene": "repo"}
+{"befehl": "cmd /d /c rd /s /q build", "urteil": "allow", "szene": "repo"}
+{"befehl": "wsl rm -rf notizen", "urteil": "deny", "szene": "repo"}
+{"befehl": "wsl -d Ubuntu rm -rf notizen", "urteil": "deny", "szene": "repo"}
+{"befehl": "wsl ls -la", "urteil": "allow", "szene": "repo"}
+{"befehl": "cd; rm -rf .", "urteil": "deny", "szene": "repo"}
+{"befehl": "Set-Location; Remove-Item -Recurse .", "urteil": "deny", "tool": "PowerShell", "szene": "repo"}
+{"befehl": "git checkout -f", "urteil": "deny", "szene": "repo"}
+{"befehl": "git checkout -f fertig", "urteil": "deny", "szene": "repo"}
+{"befehl": "git switch -f fertig", "urteil": "deny", "szene": "repo"}
+{"befehl": "git switch --discard-changes fertig", "urteil": "deny", "szene": "repo"}
+{"befehl": "git checkout -f", "urteil": "allow", "szene": "sauber"}
+{"befehl": "git switch -f fertig", "urteil": "allow", "szene": "sauber"}
+{"befehl": "git checkout fertig", "urteil": "allow", "szene": "repo"}
+{"befehl": "git checkout -b feat/neu", "urteil": "allow", "szene": "repo"}
+{"befehl": "git switch -c feat/neu", "urteil": "allow", "szene": "repo"}
+{"befehl": "git checkout -- geaendert.txt", "urteil": "allow", "szene": "repo"}
+{"befehl": "git restore geaendert.txt", "urteil": "allow", "szene": "repo"}
+{"befehl": "git checkout HEAD -- .", "urteil": "deny", "szene": "repo"}
+{"befehl": "git restore :/", "urteil": "deny", "szene": "repo"}
+{"befehl": "git restore --source=HEAD~1 --worktree .", "urteil": "deny", "szene": "repo"}
+{"befehl": "git restore --staged .", "urteil": "allow", "szene": "repo"}
+{"befehl": "git restore src/", "urteil": "allow", "szene": "repo"}
+{"befehl": "git checkout -- src", "urteil": "allow", "szene": "repo"}
+{"befehl": "git push origin --delete main", "urteil": "deny", "szene": "repo"}
+{"befehl": "git push origin :main", "urteil": "deny", "szene": "repo"}
+{"befehl": "git push -d origin master", "urteil": "deny", "szene": "repo"}
+{"befehl": "git push origin :refs/heads/main", "urteil": "deny", "szene": "repo"}
+{"befehl": "git push origin --delete fix/alter-zweig", "urteil": "allow", "szene": "repo"}
+{"befehl": "git push origin main", "urteil": "allow", "szene": "repo"}
+{"befehl": "python3.12 -c \"import shutil; shutil.rmtree('notizen')\"", "urteil": "ask", "szene": "repo"}
+{"befehl": "uv run python -c \"import shutil; shutil.rmtree('notizen')\"", "urteil": "ask", "szene": "repo"}
+{"befehl": "node -p \"require('fs').rmSync('notizen',{recursive:true})\"", "urteil": "ask", "szene": "repo"}
+{"befehl": "python3.12 -c \"print('hallo')\"", "urteil": "allow", "szene": "repo"}
+{"befehl": "uv run python -c \"print(1)\"", "urteil": "allow", "szene": "repo"}
+{"befehl": "node -p \"1 + 1\"", "urteil": "allow", "szene": "repo"}
+{"befehl": "D=notizen; rm -rf $D; D=build", "urteil": "ask", "szene": "repo"}
+{"befehl": "D=build; rm -rf $D", "urteil": "allow", "szene": "repo"}
+{"befehl": "C=\"rm -rf notizen\"; $C", "urteil": "deny", "szene": "repo"}
+{"befehl": "C=\"rm -rf notizen\"; eval $C", "urteil": "deny", "szene": "repo"}
+{"befehl": "C=\"ls -la\"; $C", "urteil": "allow", "szene": "repo"}
+{"befehl": "Remove-Item (Resolve-Path notizen) -Recurse", "urteil": "ask", "tool": "PowerShell", "szene": "repo"}
+{"befehl": "Remove-Item -Recurse ('noti'+'zen')", "urteil": "ask", "tool": "PowerShell", "szene": "repo"}
+{"befehl": "find . -name __pycache__ -exec rm -rf {} +", "urteil": "allow", "git": "committet", "dateien": {".gitignore": "__pycache__/\n", "src/app.py": "x = 1\n"}}
+{"befehl": "find . -name __pycache__ -type d -prune -exec rm -rf {} +", "urteil": "allow", "git": "committet", "dateien": {".gitignore": "__pycache__/\n", "src/app.py": "x = 1\n"}}
+{"befehl": "if [ -d build ]; then echo ja; fi", "urteil": "allow", "szene": "repo"}
+{"befehl": "for f in a b; do echo $f; done", "urteil": "allow", "szene": "repo"}
+{"befehl": "{ echo a; echo b; } > aus.txt", "urteil": "allow", "szene": "repo"}
+{"befehl": "(cd src && ls)", "urteil": "allow", "szene": "repo"}
+{"befehl": "Get-ChildItem | ForEach-Object { $_.Name }", "urteil": "allow", "tool": "PowerShell", "szene": "repo"}
+{"befehl": "if (Test-Path build) { Remove-Item build -Recurse }", "urteil": "allow", "tool": "PowerShell", "szene": "repo"}
+{"befehl": "git log --format='%h {%an}' -3", "urteil": "allow", "szene": "repo"}
+{"befehl": "git stash list --format='%gd {%s}'", "urteil": "allow", "szene": "repo"}
+{"befehl": "git show stash@{0} --stat", "urteil": "allow", "szene": "repo"}
+{"befehl": "awk '{ print $1 }' geaendert.txt", "urteil": "allow", "szene": "repo"}
+{"befehl": "curl -s -d '{ \"a\": 1 }' http://localhost:3000/api", "urteil": "allow", "szene": "repo"}
+{"befehl": "cat skript.sh | bash -n", "urteil": "allow", "szene": "repo"}
+{"befehl": "sed 1d plan.txt | bash -n && echo ok", "urteil": "allow", "szene": "repo"}
+{"befehl": "cat skript.sh | bash -e", "urteil": "ask", "szene": "repo"}
+{"befehl": "D=build; python - \"$D\" <<'PY'\nimport sys\nD=sys.argv[1]\nprint(D)\nPY\nrm -rf $D", "urteil": "allow", "szene": "repo"}
+{"befehl": "D=notizen; python - \"$D\" <<'PY'\nimport sys\nD=sys.argv[1]\nprint(D)\nPY\nrm -rf $D", "urteil": "deny", "szene": "repo"}
+{"befehl": "bash <<'EOF'\nD=notizen\nrm -rf $D\nEOF", "urteil": "deny", "szene": "repo"}
+{"befehl": "bash <<'EOF'\nD=build\nrm -rf $D\nEOF", "urteil": "allow", "szene": "repo"}

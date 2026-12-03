@@ -139,7 +139,8 @@ def lies_protokoll(pfad):
                 for teil in inhalt if isinstance(inhalt, list) else []:
                     if not isinstance(teil, dict):
                         continue
-                    name, eingabe = teil.get("name"), teil.get("input") or {}
+                    name, eingabe = teil.get("name"), teil.get("input")
+                    eingabe = eingabe if isinstance(eingabe, dict) else {}
                     if teil.get("type") == "tool_use" and name in SHELLWERKZEUGE:
                         offen[teil.get("id")] = len(befehle)
                         befehle.append([position, str(eingabe.get("command", "")), True])

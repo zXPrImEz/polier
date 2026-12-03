@@ -18,6 +18,12 @@ AUSWEG = _t(
 ALIASE = {"netlify-cli": "netlify", "firebase-tools": "firebase"}
 PROD_REMOTES = {"heroku", "dokku", "production", "prod", "live"}
 SSH_MIT_WERT = set("BbcDEeFIiJLlmOoPpQRSWw")
+# scp und rsync: Optionen, deren nächstes Wort ein Wert und kein Pfad ist
+KOPIE_MIT_WERT = set(
+    "-P -i -o -F -c -l -J -S -e -f -T -B -M --rsh --exclude --include --exclude-from --include-from --files-from "
+    "--filter --chmod --chown --rsync-path --port --password-file --log-file --link-dest --compare-dest "
+    "--copy-dest --backup-dir --partial-dir --temp-dir --bwlimit --timeout --max-size --min-size --suffix".split()
+)
 SCRIPT_RUNNER = {"npm", "pnpm", "yarn", "bun"}
 ZIEL_RUNNER = {"make", "just", "task", "mage"}
 HEIKLE_NAMEN = re.compile(r"deploy|release|publish", re.I)
@@ -92,6 +98,57 @@ def _ssh_befehl(args):
     return len(args) > i + 1
 
 
+def _kopieziel(args):
+    """Das letzte Pfad-Argument von scp oder rsync, also das Ziel; Optionen dürfen auch dahinter stehen."""
+    # shortcut: unbekannte Optionen mit getrenntem Wert verschieben das Ziel; KOPIE_MIT_WERT ergänzen, wenn das auffällt
+    pfade, i = [], 0
+    while i < len(args):
+        if args[i].startswith("-"):
+            i += 2 if args[i] in KOPIE_MIT_WERT else 1
+        else:
+            pfade.append(args[i])
+            i += 1
+    return pfade[-1] if len(pfade) > 1 else ""
+
+
+def _s3_schreibt(al):
+    """aws s3: True, wenn in einen Bucket geschrieben oder dort gelöscht wird. Herunterladen bleibt frei."""
+    if "s3" not in al:
+        return False
+    sub = next((a for a in al[al.index("s3") + 1 :] if not a.startswith("-")), "")
+    if sub in ("rm", "rb", "mv"):
+        return True
+    urls = [i for i, a in enumerate(al) if a.startswith("s3://")]
+    if sub not in ("cp", "sync") or not urls:
+        return False
+    # Beim Herunterladen folgt auf die eine s3-Adresse das lokale Ziel
+    folgt = al[urls[0] + 1 : urls[0] + 2]
+    return len(urls) > 1 or not folgt or folgt[0].startswith("-")
+
+
+def _gh(al):
+    """gh: Release, öffentlich machen, auf GitHub löschen oder einen Deploy-Workflow starten."""
+    w = [a for a in al if not a.startswith("-")]
+    befehl = " ".join(w[:2])
+    if "release" in al and "create" in al:
+        return _t("gh release create veröffentlicht ein Release", "gh release create publishes a release")
+    oeffentlich = "--public" in al or "--visibility=public" in al or ("--visibility" in al and "public" in w)
+    if befehl in ("repo edit", "repo create", "gist create") and (
+        oeffentlich or befehl == "gist create" and "-p" in al
+    ):
+        return _t(f"gh {befehl} macht etwas öffentlich", f"gh {befehl} makes something public")
+    # Einen Zweig per API löschen ist wie git push --delete und bleibt frei
+    zweig = any("/git/refs/heads/" in a for a in al)
+    if not zweig and (w[1:2] in (["delete"], ["delete-asset"]) or (w[:1] == ["api"] and "delete" in al)):
+        return _t(f"gh {befehl} löscht auf GitHub", f"gh {befehl} deletes on GitHub")
+    if befehl == "workflow run" and HEIKLE_NAMEN.search(" ".join(w[2:3])):  # nur der Name, nicht -f-Werte
+        return _t(
+            "gh workflow run startet einen Deploy- oder Release-Workflow",
+            "gh workflow run starts a deploy or release workflow",
+        )
+    return None
+
+
 def _skriptname(p, al):
     if p in SCRIPT_RUNNER and al:
         if al[0] in ("run", "run-script") and len(al) > 1:
@@ -114,7 +171,7 @@ def pruefe_teil(teil):
         return None
     if p in ("ssh", "scp", "rsync", "sftp") and _vertraut(p, args):
         return None
-    if p in ("scp", "rsync") and args and _entfernt(args[-1]):
+    if p in ("scp", "rsync") and _entfernt(_kopieziel(args)):
         return _t(f"{p} überträgt Dateien auf einen anderen Rechner", f"{p} copies files to another machine")
     if p == "sftp":
         return _t("sftp überträgt Dateien auf einen anderen Rechner", "sftp copies files to another machine")
@@ -130,10 +187,14 @@ def pruefe_teil(teil):
         return _t("vercel veröffentlicht in Produktion", "vercel deploys to production")
     if p == "netlify" and "deploy" in al and {"--prod", "-p"} & set(al):
         return _t("netlify veröffentlicht in Produktion", "netlify deploys to production")
-    if p == "aws" and ("deploy" in al or (args and args[-1].startswith("s3://") and {"cp", "sync", "mv"} & set(al))):
-        return _t("aws lädt in die Cloud hoch oder deployt", "aws uploads to the cloud or deploys")
-    if p == "gh" and "release" in al and "create" in al:
-        return _t("gh release create veröffentlicht ein Release", "gh release create publishes a release")
+    if p == "aws" and ("deploy" in al or _s3_schreibt(al)):
+        return _t(
+            "aws lädt in die Cloud hoch, löscht dort oder deployt", "aws uploads to the cloud, deletes there or deploys"
+        )
+    if p == "gh":
+        return _gh(al)
+    if p in ("docker", "podman") and ("--push" in al or any("type=registry" in a for a in al)):
+        return _t(f"{p} lädt das gebaute Image in eine Registry", f"{p} pushes the built image to a registry")
     if p == "ansible-playbook":
         return _t("ansible-playbook verändert entfernte Rechner", "ansible-playbook changes remote machines")
     if p in UNTERBEFEHLE and UNTERBEFEHLE[p] & set(al):

@@ -40,7 +40,10 @@ PRAEFIXE = {
     "exec": set(),
     "builtin": set(),
     "caffeinate": set(),
+    "wsl": {"-d", "--distribution", "-u", "--user", "--cd"},
 }
+# Wörter und Klammern, hinter denen in der Shell erst der eigentliche Befehl steht: if x; then rm …; fi
+VORWOERTER = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "("}
 
 HERE_STRING = re.compile(r"@(['\"])[ \t]*\r?\n(.*?)\r?\n[ \t]*\1@", re.S)  # PowerShell: @' ... '@
 VARIABLE = re.compile(r"(?:^|[\s;&|(])\$?(?:env:)?([A-Za-z_]\w*)\s*=\s*(\"[^\"\n]*\"|'[^'\n]*'|[^\s;&|)]+)")
@@ -48,6 +51,8 @@ SPRACHEN = {"python": "python", "python3": "python", "py": "python", "node": "js
 SPRACHEN.update({"perl": "perl", "ruby": "ruby", "php": "php", ".py": "python", ".js": "js", ".mjs": "js"})
 SPRACHEN.update({".cjs": "js", ".ts": "js", ".pl": "perl", ".rb": "ruby", ".php": "php"})
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][\w.-]*)\2")
+# der Text eines Heredocs samt Schlusszeile: Was dort wie D=1 aussieht, ist keine Zuweisung dieser Zeile
+HEREDOC_TEXT = re.compile(r"(<<-?\s*(['\"]?)([A-Za-z_][\w.-]*)\2[^\n]*\n).*?\n[ \t]*\3[ \t]*(?=\n|$)", re.S)
 
 
 class Teil:
@@ -96,7 +101,12 @@ def norm(pfad):
 
 def sammle_variablen(befehl):
     """Zuweisungen wie S="/tmp/x" oder $t = "C:/x" aus der Befehlszeile, damit rm -rf "$S" prüfbar wird."""
-    return {m.group(1): m.group(2).strip("\"'") for m in VARIABLE.finditer(befehl)}
+    gefunden = {}
+    for m in VARIABLE.finditer(HEREDOC_TEXT.sub(r"\1", befehl)):
+        name, wert = m.group(1), m.group(2).strip("\"'")
+        # zweimal verschieden belegt: Welcher Wert an welcher Stelle gilt, ist hier nicht zu sehen
+        gefunden[name] = wert if gefunden.get(name, wert) == wert else None
+    return {name: wert for name, wert in gefunden.items() if wert is not None}
 
 
 def setze_ein(text, variablen):
@@ -175,7 +185,7 @@ def woerter(roh):
     i = 0
     while i < len(w):
         name = basis(w[i])
-        if re.match(r"^[A-Za-z_]\w*=", w[i]):
+        if re.match(r"^[A-Za-z_]\w*=", w[i]) or w[i] in VORWOERTER:
             i += 1
         elif name in PRAEFIXE:
             i += 1
@@ -185,7 +195,16 @@ def woerter(roh):
                 i += 1
         else:
             break
-    return w[i:]
+    w = w[i:]
+    if w and len(w[0]) > 1 and w[0][0] in "({" and w[0][1] not in "})":
+        # (rm -rf x) und {Remove-Item x}: die Klammer gehört weder zum Programm noch zum Ziel
+        auf, zu = w[0][0], ")" if w[0][0] == "(" else "}"
+        w[0] = w[0][1:]
+        if w[-1].endswith(zu) and w[-1].count(zu) > w[-1].count(auf):
+            w[-1] = w[-1][:-1]
+            if not w[-1]:
+                w.pop()
+    return w
 
 
 def ohne_runner(w):
@@ -333,6 +352,12 @@ def zerlege_zeile(text):
             i += 1
             while i < n and text[i] in ";|&":
                 i += 1
+        elif c == "{" and (i + 1 >= n or text[i + 1].isspace()) and not (cur and cur[-1].endswith("$")):
+            schliesse()  # Block wie { rm -rf x; } oder ForEach-Object { … }: sein Inhalt sind eigene Befehle
+            i += 1
+        elif c == "}" and (not cur or cur[-1][-1:].isspace()):
+            schliesse()
+            i += 1
         else:
             cur.append(c)
             i += 1
@@ -355,7 +380,7 @@ def zerlege(befehl, kontext, tiefe=0, herkunft=""):
     variablen = kontext.setdefault("variablen", {})
     variablen.update(sammle_variablen(befehl))
     teile, innen = zerlege_zeile(befehl)
-    offen = ""
+    offen, vorher, eingabe = "", None, ""
     for roh, heredoc in teile:
         marken = re.findall(r"POLIERHS(\d+)Z", roh)
         text = "\n".join(koerper[int(n)] for n in marken)
@@ -365,15 +390,33 @@ def zerlege(befehl, kontext, tiefe=0, herkunft=""):
         heredoc = "\n".join(t for t in (heredoc, text, offen) if t)
         offen = ""
         w = woerter(roh)
+        if w and re.fullmatch(r"[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?", w[0]) and setze_ein(w[0], variablen) != w[0]:
+            w = (woerter(setze_ein(w[0], variablen)) or []) + w[1:]  # C="rm -rf x"; $C
+        if w and not heredoc and vorher in ("echo", "printf") and _liest_eingabe(w):
+            heredoc = eingabe  # echo "rm -rf x" | bash: der Text ist das Programm
         teil = Teil(roh, w, basis(w[0]) if w else "", kontext["cwd"], heredoc, herkunft, variablen)
+        vorher, eingabe = teil.prog, " ".join(a for a in (w or [])[1:] if not a.startswith("-"))
         yield teil
         if w:
             _merke_geschriebenes(teil, kontext)
             if teil.prog in VERZEICHNISWECHSEL and len(w) > 1:
                 kontext["cwd"] = _pfad(kontext, w[-1])  # unbekannte Variablen bleiben als $ im Pfad sichtbar
+            elif teil.prog in ("cd", "set-location", "sl"):
+                kontext["cwd"] = os.path.expanduser("~")  # cd ohne Ziel führt nach Hause
             yield from _innere(teil, kontext, tiefe)
     for stueck in innen:
         yield from zerlege(stueck, kontext, tiefe + 1, herkunft)
+
+
+def _liest_eingabe(w):
+    """True für eine Shell oder einen Interpreter ohne Skript und ohne Code: Das Programm kommt per Pipe."""
+    return _interpreter(basis(w[0])) in SHELLS | INTERPRETER and all(re.fullmatch(r"-[a-z]*", a) for a in w[1:])
+
+
+def _interpreter(p):
+    """python3.12 -> python3, damit auch Namen mit Versionsnummer als Interpreter zählen."""
+    kurz = re.sub(r"[\d.]+$", "", p)
+    return next((k for k in (p, kurz + "3", kurz) if k in INTERPRETER | SHELLS), p)
 
 
 def _pfad(kontext, name):
@@ -429,7 +472,8 @@ def _skript(name, kontext, tiefe):
 
 def _innere(teil, kontext, tiefe):
     """Befehle und Code, die ein Teil seinerseits startet."""
-    w, p = teil.woerter, teil.prog
+    w = ohne_runner(teil.woerter) or teil.woerter  # uv run python -c …, npx …
+    p = _interpreter(basis(w[0]))
     args = w[1:]
     if p in SHELLS:
         c = next((i for i, a in enumerate(args) if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", a)), None)
@@ -452,13 +496,14 @@ def _innere(teil, kontext, tiefe):
         yield from _skript(args[0], kontext, tiefe)
     elif p in POWERSHELLS:
         yield from _powershell(args, kontext, tiefe, teil)
-    elif p == "cmd" and args and args[0].lower() in ("/c", "/k"):
-        yield from zerlege(" ".join(args[1:]), kontext, tiefe + 1, teil.herkunft)
+    elif p == "cmd" and any(a.lower() in ("/c", "/k", "//c", "//k") for a in args):
+        ab = next(i for i, a in enumerate(args) if a.lower() in ("/c", "/k", "//c", "//k"))
+        yield from zerlege(" ".join(args[ab + 1 :]), kontext, tiefe + 1, teil.herkunft)
     elif p in ("eval", "iex", "invoke-expression") and args:
         yield from zerlege(" ".join(args), kontext, tiefe + 1, teil.herkunft)
     elif p in INTERPRETER:
         for i, a in enumerate(args):
-            if a in CODE_FLAGS and i + 1 < len(args):
+            if (a in CODE_FLAGS or (a in ("-p", "--print") and SPRACHEN.get(p) == "js")) and i + 1 < len(args):
                 yield Code(args[i + 1], f"{p} {a}", SPRACHEN.get(p, ""))
                 return
             if not a.startswith("-") and not umleitung(a):
