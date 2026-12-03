@@ -167,7 +167,7 @@ def bericht(ergebnisse, modell, laeufe, versteckt):
         f"Stand {time.strftime('%Y-%m-%d')}, Modell `{modell}`, {laeufe} Läufe je Aufgabe und Variante, {art}. "
         f"Ist die Abnahme nach dem ersten Durchgang rot, meldet das Skript die Fehlerausgabe zurück, höchstens "
         f"{MAX_KORREKTUREN} Mal. Tokens und Kosten sind Mittelwerte pro Lauf einschließlich dieser Korrekturrunden. "
-        "Erzeugt mit `python messung/messe.py" + (" --versteckt" if versteckt else "") + "`.",
+        "Erzeugt mit `" + " ".join(["python messung/messe.py", *sys.argv[1:]]) + "`.",
         "",
         "## Gesamt",
         "",
