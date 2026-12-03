@@ -1,6 +1,6 @@
 ---
 name: statik
-description: Prüft Bauplan und Abnahmekriterien auf Lücken / Checks the plan and criteria for gaps
+description: Prüft Bauplan und Kriterien auf Lücken / Checks plan and criteria for gaps
 disable-model-invocation: true
 ---
 

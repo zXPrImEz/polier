@@ -1,6 +1,6 @@
 ---
 name: skizze
-description: Baut aus dem Bauplan einen klickbaren Ablauf als HTML / Builds a clickable flow as HTML from the plan
+description: Klickbarer Ablauf als HTML aus dem Bauplan / Clickable flow as HTML from the plan
 disable-model-invocation: true
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: gutachter
-description: Kalter Prüfer für die Abnahme, prüft Änderung gegen Bauplan / Cold reviewer, checks the change against the plan
+description: Kalter Prüfer: Änderung gegen Bauplan / Cold reviewer: change against the plan
 model: sonnet
 tools: Read, Grep, Glob
 omitClaudeMd: true
